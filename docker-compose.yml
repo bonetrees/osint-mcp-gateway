@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  # DNS-OSINT MCP Server
+  # dns-osint:
+  #   build: ./tools/dns-osint
+  #   ports:
+  #     - "8001:8000"
+  #   environment:
+  #     - LOG_LEVEL=INFO
+  #   restart: unless-stopped
+
+  # Shodan MCP Server
+  # shodan:
+  #   build: ./tools/shodan
+  #   ports:
+  #     - "8002:8000"
+  #   environment:
+  #     - SHODAN_API_KEY=${SHODAN_API_KEY}
+  #     - LOG_LEVEL=INFO
+  #   restart: unless-stopped
+
+  # Future tools will follow the same pattern:
+  # - Unique external port (800X)
+  # - Standard internal port (8000)
+  # - Environment variables for configuration
+  # - Build from tools/[tool-name] directory
+
+# Uncomment services as tools are containerized
