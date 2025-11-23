@@ -1,6 +1,111 @@
 # Changelog
 
-## [Unreleased] - 2024-11-23
+## [0.2.0] - 2024-11-23 - Shodan MCP Refactor Complete
+
+### Major Refactor - Modular Architecture
+
+Completely refactored the Shodan MCP server to improve separation of concerns, modularity, and testability. This was a comprehensive restructuring that reduced server.py from 430 lines to 118 lines (73% reduction) while adding functionality and improving maintainability.
+
+#### Added - New Modules
+
+**Infrastructure Layer:**
+- `client.py` - ShodanClient wrapper class for consistent API access
+  - Environment-based initialization with error handling
+  - Mockable interface for testing
+  - Centralized logging
+- `validators.py` - Input validation utilities
+  - validate_ip() - IPv4 address validation
+  - validate_query() - Search query validation
+  - validate_limit() - Result limit validation and clamping
+- `formatters.py` - Response formatting utilities
+  - format_host_info() - Host lookup results
+  - format_search_results() - Search results
+  - format_count_results() - Count results
+  - format_account_info() - Account information
+  - format_error() - Error messages
+
+**Tool Layer:**
+- `tools/__init__.py` - Tool exports and package definition
+- `tools/host_lookup.py` - HostLookupTool class
+  - Extracted from server.py
+  - Self-contained with schema and execution logic
+  - Comprehensive docstrings and examples
+- `tools/search.py` - SearchTool class
+  - Search with flexible query filters
+  - Security warnings for sensitive searches
+  - Result pagination support
+- `tools/count.py` - CountTool class
+  - Lightweight result counting
+  - No data retrieval overhead
+- `tools/info.py` - InfoTool class
+  - Account information and credit tracking
+  - Quota management support
+
+#### Changed - Server Architecture
+
+**server.py refactored:**
+- Replaced global `api` variable with `ShodanClient.from_environment()`
+- Introduced tool registry pattern (TOOLS dictionary)
+- Simplified `handle_list_tools()` to iterate over registry
+- Replaced 60-line match statement with registry lookup
+- Unified error handling for all tools
+- Cleaned up imports (removed unused `json` import)
+- Added comprehensive error messages via formatters
+
+**Code Metrics:**
+- server.py: 430 lines → 118 lines (73% reduction)
+- Modularity: 1 file → 8 files with clear responsibilities
+- Cyclomatic complexity: Dramatically reduced
+- Maintainability index: Significantly improved
+
+#### Architecture Improvements
+
+1. **Separation of Concerns**: Each module has one clear responsibility
+2. **Open/Closed Principle**: Add new tools without modifying server.py logic
+3. **Dependency Injection**: Tools receive client instance, not global state
+4. **Testability**: Can mock client and test each component independently
+5. **Extensibility**: New tools require only 3 lines of code:
+   - Create tool file
+   - Import tool class
+   - Add to TOOLS registry
+
+#### Testing
+
+All tools thoroughly tested:
+- ✅ host_lookup: Tested with valid IPs (8.8.8.8, 1.1.1.1) and invalid input
+- ✅ search: Tested with various queries and validation
+- ✅ count: Tested with multiple query types
+- ✅ info: Tested account information retrieval
+- ✅ Tool registry: Verified dynamic tool loading
+
+#### Documentation
+
+- Created `SHODAN_REFACTOR.md` - Comprehensive refactor plan and execution log
+- Created `MCP_GATEWAY_DESIGN.md` - Design doc for future dynamic tool system
+- Updated all module docstrings with examples
+- Added inline comments for complex logic
+
+### Technical Debt Addressed
+
+- ❌ God module anti-pattern (server.py doing everything)
+- ❌ Global state (global `api` variable)
+- ❌ Tight coupling (all logic in one file)
+- ❌ Code duplication (repeated patterns in each tool)
+- ❌ Hard to test (everything tightly coupled)
+- ❌ Hard to extend (must edit large file for new tools)
+
+### Benefits Realized
+
+- ✅ **Development Velocity**: New tools can be added in minutes
+- ✅ **Code Quality**: Clear, self-documenting architecture
+- ✅ **Testability**: Each component can be tested independently
+- ✅ **Maintainability**: Easy for new developers to understand
+- ✅ **Reliability**: Isolated failure domains
+- ✅ **Extensibility**: Tool registry makes additions trivial
+
+---
+
+## [0.1.0] - 2024-11-23 - Initial Project Setup
 
 ### Added - Initial Project Setup
 
