@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.3.0] - 2024-11-23 - HTTP/SSE Transport Added
+
+### Added - HTTP/SSE Transport Support
+
+- Added FastMCP-based HTTP/SSE transport alongside existing stdio transport
+- Created `server_fastmcp.py` - FastMCP server implementation
+- Created `tools_fastmcp.py` - Adapter layer for FastMCP compatibility
+- Updated `__main__.py` to support transport selection via CLI arguments
+- Added `fastmcp` as a dependency in `pyproject.toml`
+
+### Configuration
+
+- Supports both stdio (default) and SSE transports
+- SSE server runs on configurable port (default: 8002)
+- Claude Desktop integration via `mcp-remote` bridge
+- Documentation added for both transport configurations
+
+### Testing
+
+Successfully tested all 4 tools via SSE transport with Claude Desktop:
+- ✅ shodan_host_lookup - Tested with 8.8.8.8 (Google DNS)
+- ✅ shodan_search - Tested with "nginx country:US" 
+- ✅ shodan_count - Tested with "apache"
+- ✅ shodan_info - Account details retrieved
+
+### Architecture
+```
+Claude Desktop (stdio) → mcp-remote (bridge) → SSE Server (localhost:8002)
+```
+
+All refactored modules (client, validators, formatters, tools) remain unchanged - demonstrating the value of the modular architecture from v0.2.0.
+
 ## [0.2.0] - 2024-11-23 - Shodan MCP Refactor Complete
 
 ### Major Refactor - Modular Architecture

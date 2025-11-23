@@ -34,22 +34,34 @@ An unofficial MCP (Model Context Protocol) server that provides Claude with acce
 
 ### Running the Server
 
+The server supports two transport modes:
+
+#### stdio Transport (Default)
+Best for direct Claude Desktop integration:
 ```bash
 poetry run python -m shodan_mcp
 ```
 
-### Connecting to Claude
+#### SSE Transport (HTTP/SSE)
+Best for containerization, remote access, or gateway integration:
+```bash
+poetry run python -m shodan_mcp --transport sse --port 8002
+```
 
-Add this configuration to your Claude Desktop `config.json` file:
+### Connecting to Claude Desktop
+
+Add this configuration to your Claude Desktop config file:
 
 **macOS**: `~/Library/Application\ Support/Claude/claude_desktop_config.json`  
 **Windows**: `%APPDATA%/Claude/claude_desktop_config.json`
+
+#### Option 1: stdio Transport (Direct)
 
 ```json
 {
   "mcpServers": {
     "shodan": {
-      "command": "/full/path/to/poetry", # you can find this using command `which poetry`
+      "command": "/full/path/to/poetry",
       "args": ["run","-C","/path/to/your/shodan_mcp","python", "-m", "shodan_mcp"],
       "cwd": "/path/to/your/shodan_mcp"
     }
@@ -57,7 +69,41 @@ Add this configuration to your Claude Desktop `config.json` file:
 }
 ```
 
-Replace `/path/to/your/shodan_mcp` with the actual path to this project.
+Replace `/path/to/your/shodan_mcp` with the actual path to this project.  
+Find your Poetry path with: `which poetry`
+
+#### Option 2: SSE Transport (via mcp-remote bridge)
+
+**Step 1:** Start the SSE server in a separate terminal:
+```bash
+cd /path/to/your/shodan_mcp
+poetry run python -m shodan_mcp --transport sse --port 8002
+```
+
+**Step 2:** Fix npm permissions (if needed):
+```bash
+sudo chown -R $(id -u):$(id -g) "$HOME/.npm"
+```
+
+**Step 3:** Configure Claude Desktop:
+```json
+{
+  "mcpServers": {
+    "shodan": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:8002/sse"
+      ]
+    }
+  }
+}
+```
+
+**Step 4:** Restart Claude Desktop
+
+**Note:** The `mcp-remote` package acts as a bridge between Claude Desktop's stdio protocol and the SSE server.
 
 ## Available Tools
 
@@ -142,15 +188,28 @@ shodan_mcp/
 ├── src/
 │   └── shodan_mcp/
 │       ├── __init__.py
-│       ├── server.py
-│       └── logging_config.py
+│       ├── __main__.py          # CLI entry point with transport selection
+│       ├── server.py            # Original stdio-based server
+│       ├── server_fastmcp.py    # FastMCP HTTP/SSE server
+│       ├── tools_fastmcp.py     # FastMCP tool adapters
+│       ├── client.py            # Shodan API client wrapper
+│       ├── validators.py        # Input validation utilities
+│       ├── formatters.py        # Response formatting utilities
+│       ├── logging_config.py    # Logging configuration
+│       └── tools/               # Modular tool implementations
+│           ├── __init__.py
+│           ├── host_lookup.py
+│           ├── search.py
+│           ├── count.py
+│           └── info.py
 ├── .env.example
 ├── pyproject.toml
 └── README.md
 ```
 
 ### Dependencies
-- `mcp` - Model Context Protocol library
+- `mcp` - Model Context Protocol SDK (stdio transport)
+- `fastmcp` - FastMCP framework (HTTP/SSE transport)
 - `shodan` - Official Shodan Python library
 - `python-decouple` - Environment variable management
 
