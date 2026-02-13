@@ -1,7 +1,5 @@
 """Tests for shodan_mcp.validators module."""
 
-import pytest
-
 from shodan_mcp.validators import validate_ip, validate_query, validate_limit
 
 

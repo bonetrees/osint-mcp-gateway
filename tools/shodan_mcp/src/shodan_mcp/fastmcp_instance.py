@@ -2,14 +2,24 @@
 
 Separated into its own module to avoid circular imports between
 server_fastmcp.py and tools_fastmcp.py.
+
+The instance is created with defaults here so that tool registration
+(via @mcp.tool() decorators) works at import time. Host/port can be
+reconfigured before calling mcp.run() via configure().
 """
 
-import os
 from fastmcp import FastMCP
 
-# Get host/port from environment or use defaults
-HOST = os.getenv("FASTMCP_HOST", "127.0.0.1")
-PORT = int(os.getenv("FASTMCP_SERVER_PORT", "8002"))
+# Create the instance with defaults; host/port are reconfigured at
+# startup in __main__.py via configure() before mcp.run() is called.
+mcp = FastMCP("Shodan MCP Server")
 
-# Create the main FastMCP instance with configuration
-mcp = FastMCP("Shodan MCP Server", host=HOST, port=PORT)
+
+def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
+    """Reconfigure the FastMCP instance's host and port settings.
+
+    Must be called before mcp.run(). This avoids relying on environment
+    variables being set before module import.
+    """
+    mcp.settings.host = host
+    mcp.settings.port = port

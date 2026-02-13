@@ -10,8 +10,8 @@ Now using FastMCP with HTTP/SSE transport for localhost development.
 
 from .fastmcp_instance import mcp
 
-# Import tool modules to register their functions
-# Plugin-style architecture: tools auto-register via @mcp.tool() decorator
+# Side-effect import: tools_fastmcp registers @mcp.tool() functions on the
+# shared mcp instance when imported. Not called directly, hence noqa: F401.
 from . import tools_fastmcp  # noqa: F401
 
 

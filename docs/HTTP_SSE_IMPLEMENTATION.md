@@ -19,7 +19,7 @@ Shodan MCP Server (v0.3.0)
 ### 1. Install FastMCP dependency
 
 ```bash
-cd /Users/sa/repos/claude-threat-intel-project-instructions/tools/shodan_mcp
+cd /path/to/your/shodan_mcp
 pip install fastmcp
 # or with poetry
 poetry add fastmcp
@@ -133,7 +133,7 @@ Claude Desktop doesn't directly support SSE URLs. Instead, use the `mcp-remote` 
 ### Step 1: Start the SSE Server
 
 ```bash
-cd /Users/sa/repos/claude-threat-intel-project-instructions/tools/shodan_mcp
+cd /path/to/your/shodan_mcp
 poetry run python -m shodan_mcp --transport sse --port 8002
 ```
 

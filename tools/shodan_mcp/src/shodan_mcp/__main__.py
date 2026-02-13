@@ -7,7 +7,6 @@ Supports both stdio (for local Claude Desktop) and SSE (for HTTP/localhost devel
 
 import argparse
 import sys
-import os
 
 
 def main():
@@ -29,9 +28,9 @@ def main():
         default="127.0.0.1",
         help="Host for SSE transport (default: 127.0.0.1 - localhost only)"
     )
-    
+
     args = parser.parse_args()
-    
+
     if args.transport == "stdio":
         # Use original stdio-based server
         print("Starting Shodan MCP Server with stdio transport...", file=sys.stderr)
@@ -42,14 +41,10 @@ def main():
         # Use FastMCP HTTP/SSE server
         print(f"Starting Shodan MCP Server with SSE transport on {args.host}:{args.port}...", file=sys.stderr)
         print(f"Connect Claude Desktop to: http://{args.host}:{args.port}/sse", file=sys.stderr)
-        
-        # IMPORTANT: Set environment variables BEFORE importing server_fastmcp
-        # FastMCP reads these during module initialization
-        os.environ["FASTMCP_SERVER_PORT"] = str(args.port)
-        os.environ["FASTMCP_HOST"] = args.host
 
-        # Now import and run
+        from .fastmcp_instance import configure
         from .server_fastmcp import mcp
+        configure(host=args.host, port=args.port)
         mcp.run(transport="sse")
 
 
