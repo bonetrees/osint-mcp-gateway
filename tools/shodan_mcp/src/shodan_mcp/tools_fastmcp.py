@@ -9,7 +9,6 @@ It keeps all formatting logic in formatters.py (single source of truth) at the c
 re-parsing. A future improvement would be to have formatters expose raw dicts directly.
 """
 
-import asyncio
 import json
 from typing import List
 
@@ -67,9 +66,11 @@ def _parse_tool_response(result: List[TextContent], header_prefix: str) -> dict:
 async def _execute_tool(tool_class, arguments: dict, header_prefix: str) -> dict:
     """Execute a tool class and parse its response.
 
-    Wraps the synchronous Shodan API calls in asyncio.to_thread() to avoid
-    blocking the event loop under SSE transport, and catches exceptions to
-    return consistent error dicts.
+    Catches exceptions from tool execution to return consistent error dicts.
+
+    Note: The underlying ShodanClient methods are synchronous and will briefly
+    block the event loop. Making the client async is tracked as a future
+    improvement. For the current localhost-only SSE use case this is acceptable.
 
     Args:
         tool_class: The tool class to execute (e.g. HostLookupTool).
@@ -80,10 +81,7 @@ async def _execute_tool(tool_class, arguments: dict, header_prefix: str) -> dict
         Parsed response dict or error dict.
     """
     try:
-        result = await asyncio.to_thread(
-            asyncio.run,
-            tool_class.execute(client, arguments, mcp_logger=None)
-        )
+        result = await tool_class.execute(client, arguments, mcp_logger=None)
     except Exception as exc:
         logger.error("Tool execution failed for %s: %s", tool_class.__name__, exc)
         return {"error": f"Tool execution failed: {exc}"}
