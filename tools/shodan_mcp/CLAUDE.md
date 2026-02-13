@@ -17,6 +17,7 @@ MCP server providing Claude with Shodan API access for IP lookups, service disco
 src/shodan_mcp/
 ├── __main__.py          # CLI entrypoint, transport selection (stdio vs SSE)
 ├── server.py            # Low-level MCP server (stdio transport)
+├── fastmcp_instance.py  # Shared FastMCP instance (avoids circular imports)
 ├── server_fastmcp.py    # FastMCP server (SSE transport)
 ├── tools_fastmcp.py     # FastMCP adapter layer wrapping tool classes
 ├── client.py            # ShodanClient wrapper around shodan library
@@ -53,7 +54,7 @@ src/shodan_mcp/
 - `black` and `pylint` are in runtime dependencies; should be dev dependencies
 - ShodanClient methods are synchronous — they block the event loop under concurrent SSE use
 - IPv6 addresses not supported (validator rejects them)
-- No test suite exists yet — the codebase is structured for easy testing (mockable client, pure formatters, tuple-returning validators)
+- Test suite covers validators and formatters; tool classes and client not yet tested
 
 ## Environment
 

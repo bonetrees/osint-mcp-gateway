@@ -43,10 +43,11 @@ def main():
         print(f"Starting Shodan MCP Server with SSE transport on {args.host}:{args.port}...", file=sys.stderr)
         print(f"Connect Claude Desktop to: http://{args.host}:{args.port}/sse", file=sys.stderr)
         
-        # IMPORTANT: Set environment variable BEFORE importing server_fastmcp
-        # FastMCP reads port from FASTMCP_SERVER_PORT during module initialization
+        # IMPORTANT: Set environment variables BEFORE importing server_fastmcp
+        # FastMCP reads these during module initialization
         os.environ["FASTMCP_SERVER_PORT"] = str(args.port)
-        
+        os.environ["FASTMCP_HOST"] = args.host
+
         # Now import and run
         from .server_fastmcp import mcp
         mcp.run(transport="sse")
