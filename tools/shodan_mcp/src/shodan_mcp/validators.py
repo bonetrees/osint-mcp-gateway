@@ -81,6 +81,96 @@ def validate_query(
     return (True, None)
 
 
+_TRUTHY_STRINGS = {"true", "1", "yes", "y"}
+_FALSY_STRINGS = {"false", "0", "no", "n"}
+
+
+def coerce_bool(value: object, name: str) -> bool:
+    """Coerce an MCP argument to a boolean.
+
+    Handles bool, int (0/1), and common string representations.
+    Raises ValueError for anything that cannot be unambiguously converted.
+
+    Args:
+        value: The value to coerce
+        name: Argument name, used in error messages
+
+    Returns:
+        The coerced boolean value
+
+    Examples:
+        >>> coerce_bool(True, "flag")
+        True
+        >>> coerce_bool("false", "flag")
+        False
+        >>> coerce_bool(1, "flag")
+        True
+    """
+    if isinstance(value, bool):
+        return value
+
+    if isinstance(value, str):
+        normalised = value.strip().lower()
+        if normalised in _TRUTHY_STRINGS:
+            return True
+        if normalised in _FALSY_STRINGS:
+            return False
+        raise ValueError(
+            f"Invalid value for '{name}': {value!r}. "
+            "Expected 'true'/'false', 'yes'/'no', or '1'/'0'."
+        )
+
+    if isinstance(value, int):
+        if value in (0, 1):
+            return bool(value)
+        raise ValueError(
+            f"Invalid integer for '{name}': {value!r}. Only 0 or 1 are allowed."
+        )
+
+    raise ValueError(
+        f"Invalid type for '{name}': {type(value).__name__}. "
+        "Expected bool, str, or int."
+    )
+
+
+def coerce_int(value: object, name: str) -> int:
+    """Coerce an MCP argument to an integer.
+
+    Handles int and string representations. Rejects floats with fractional parts.
+    Raises ValueError/TypeError for anything that cannot be converted.
+
+    Args:
+        value: The value to coerce
+        name: Argument name, used in error messages
+
+    Returns:
+        The coerced integer value
+
+    Examples:
+        >>> coerce_int(10, "limit")
+        10
+        >>> coerce_int("25", "limit")
+        25
+    """
+    if isinstance(value, bool):
+        raise TypeError(f"Invalid type for '{name}': bool is not a valid integer.")
+
+    if isinstance(value, int):
+        return value
+
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            raise ValueError(
+                f"Invalid value for '{name}': {value!r}. Expected an integer."
+            ) from None
+
+    raise TypeError(
+        f"Invalid type for '{name}': {type(value).__name__}. Expected int or str."
+    )
+
+
 def validate_limit(limit: Optional[int], min_val: int = 1, max_val: int = 100) -> int:
     """Validate and clamp limit value to acceptable range.
 

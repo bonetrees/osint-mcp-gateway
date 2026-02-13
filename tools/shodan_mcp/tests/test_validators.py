@@ -1,6 +1,14 @@
 """Tests for shodan_mcp.validators module."""
 
-from shodan_mcp.validators import validate_ip, validate_query, validate_limit
+import pytest
+
+from shodan_mcp.validators import (
+    validate_ip,
+    validate_query,
+    validate_limit,
+    coerce_bool,
+    coerce_int,
+)
 
 
 class TestValidateIp:
@@ -177,3 +185,85 @@ class TestValidateLimit:
 
     def test_large_value_clamped(self):
         assert validate_limit(999999) == 100
+
+
+class TestCoerceBool:
+    """Tests for coerce_bool."""
+
+    def test_bool_true_passthrough(self):
+        assert coerce_bool(True, "flag") is True
+
+    def test_bool_false_passthrough(self):
+        assert coerce_bool(False, "flag") is False
+
+    def test_string_true(self):
+        assert coerce_bool("true", "flag") is True
+
+    def test_string_false(self):
+        assert coerce_bool("false", "flag") is False
+
+    def test_string_yes_no(self):
+        assert coerce_bool("yes", "flag") is True
+        assert coerce_bool("no", "flag") is False
+
+    def test_string_one_zero(self):
+        assert coerce_bool("1", "flag") is True
+        assert coerce_bool("0", "flag") is False
+
+    def test_string_case_insensitive(self):
+        assert coerce_bool("TRUE", "flag") is True
+        assert coerce_bool("False", "flag") is False
+
+    def test_string_with_whitespace(self):
+        assert coerce_bool("  true  ", "flag") is True
+
+    def test_int_one(self):
+        assert coerce_bool(1, "flag") is True
+
+    def test_int_zero(self):
+        assert coerce_bool(0, "flag") is False
+
+    def test_int_other_raises(self):
+        with pytest.raises(ValueError, match="flag"):
+            coerce_bool(2, "flag")
+
+    def test_invalid_string_raises(self):
+        with pytest.raises(ValueError, match="flag"):
+            coerce_bool("maybe", "flag")
+
+    def test_none_raises(self):
+        with pytest.raises(ValueError, match="flag"):
+            coerce_bool(None, "flag")
+
+    def test_list_raises(self):
+        with pytest.raises(ValueError, match="flag"):
+            coerce_bool([], "flag")
+
+
+class TestCoerceInt:
+    """Tests for coerce_int."""
+
+    def test_int_passthrough(self):
+        assert coerce_int(10, "limit") == 10
+
+    def test_string_number(self):
+        assert coerce_int("25", "limit") == 25
+
+    def test_string_negative(self):
+        assert coerce_int("-1", "limit") == -1
+
+    def test_invalid_string_raises(self):
+        with pytest.raises(ValueError, match="limit"):
+            coerce_int("abc", "limit")
+
+    def test_bool_rejected(self):
+        with pytest.raises(TypeError, match="limit"):
+            coerce_int(True, "limit")
+
+    def test_none_raises(self):
+        with pytest.raises(TypeError, match="limit"):
+            coerce_int(None, "limit")
+
+    def test_float_raises(self):
+        with pytest.raises(TypeError, match="limit"):
+            coerce_int(3.14, "limit")
