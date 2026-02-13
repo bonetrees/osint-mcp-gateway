@@ -3,20 +3,29 @@ FastMCP-compatible tool functions for Shodan MCP Server
 
 These functions wrap our refactored tool classes to work with FastMCP's decorator pattern.
 All the actual logic remains in the tool classes - this is just a thin adapter layer.
+
+Note: The TextContent-to-dict round-trip in _parse_tool_response is a known trade-off.
+It keeps all formatting logic in formatters.py (single source of truth) at the cost of
+re-parsing. A future improvement would be to have formatters expose raw dicts directly.
 """
 
+import asyncio
 import json
 from typing import List
 
 from mcp.types import TextContent
 
 from .fastmcp_instance import mcp
+from .logging_config import setup_logging
 from .client import ShodanClient
 from .tools.host_lookup import HostLookupTool
 from .tools.search import SearchTool
 from .tools.count import CountTool
 from .tools.info import InfoTool
 
+# Use stdlib logger as fallback since MCP protocol logging (MCPLoggerWrapper)
+# requires a server context that isn't available in FastMCP transport.
+logger = setup_logging("shodan-mcp-fastmcp")
 
 # Initialize Shodan client once at module load
 client = ShodanClient.from_environment()
@@ -53,6 +62,33 @@ def _parse_tool_response(result: List[TextContent], header_prefix: str) -> dict:
             return {"error": f"Failed to parse response JSON: {exc}"}
 
     return {"error": "Unexpected response format"}
+
+
+async def _execute_tool(tool_class, arguments: dict, header_prefix: str) -> dict:
+    """Execute a tool class and parse its response.
+
+    Wraps the synchronous Shodan API calls in asyncio.to_thread() to avoid
+    blocking the event loop under SSE transport, and catches exceptions to
+    return consistent error dicts.
+
+    Args:
+        tool_class: The tool class to execute (e.g. HostLookupTool).
+        arguments: Tool arguments dict.
+        header_prefix: Expected markdown header prefix for response parsing.
+
+    Returns:
+        Parsed response dict or error dict.
+    """
+    try:
+        result = await asyncio.to_thread(
+            asyncio.run,
+            tool_class.execute(client, arguments, mcp_logger=None)
+        )
+    except Exception as exc:
+        logger.error("Tool execution failed for %s: %s", tool_class.__name__, exc)
+        return {"error": f"Tool execution failed: {exc}"}
+
+    return _parse_tool_response(result, header_prefix)
 
 
 @mcp.tool()
@@ -94,8 +130,7 @@ async def shodan_host_lookup(
         "minify": minify
     }
 
-    result = await HostLookupTool.execute(client, arguments, mcp_logger=None)
-    return _parse_tool_response(result, "**Shodan Host Information")
+    return await _execute_tool(HostLookupTool, arguments, "**Shodan Host Information")
 
 
 @mcp.tool()
@@ -141,8 +176,7 @@ async def shodan_search(
         "limit": limit
     }
 
-    result = await SearchTool.execute(client, arguments, mcp_logger=None)
-    return _parse_tool_response(result, "**Shodan Search Results")
+    return await _execute_tool(SearchTool, arguments, "**Shodan Search Results")
 
 
 @mcp.tool()
@@ -175,8 +209,7 @@ async def shodan_count(query: str) -> dict:
 
     arguments = {"query": query}
 
-    result = await CountTool.execute(client, arguments, mcp_logger=None)
-    return _parse_tool_response(result, "**Shodan Count Results")
+    return await _execute_tool(CountTool, arguments, "**Shodan Count Results")
 
 
 @mcp.tool()
@@ -204,5 +237,4 @@ async def shodan_info() -> dict:
     if not client:
         return {"error": "Shodan API not initialized. Please check your SHODAN_API_KEY environment variable."}
 
-    result = await InfoTool.execute(client, {}, mcp_logger=None)
-    return _parse_tool_response(result, "**Shodan API Account Information**")
+    return await _execute_tool(InfoTool, {}, "**Shodan API Account Information**")

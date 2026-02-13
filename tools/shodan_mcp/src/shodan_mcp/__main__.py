@@ -6,6 +6,7 @@ Supports both stdio (for local Claude Desktop) and SSE (for HTTP/localhost devel
 """
 
 import argparse
+import asyncio
 import sys
 
 
@@ -26,7 +27,11 @@ def main():
     parser.add_argument(
         "--host",
         default="127.0.0.1",
-        help="Host for SSE transport (default: 127.0.0.1 - localhost only)"
+        help=(
+            "Host for SSE transport (default: 127.0.0.1 - localhost only). "
+            "WARNING: binding to non-localhost addresses (e.g. 0.0.0.0) exposes "
+            "the server and Shodan API credentials over the network."
+        )
     )
 
     args = parser.parse_args()
@@ -35,7 +40,6 @@ def main():
         # Use original stdio-based server
         print("Starting Shodan MCP Server with stdio transport...", file=sys.stderr)
         from .server import main as stdio_main
-        import asyncio
         asyncio.run(stdio_main())
     else:
         # Use FastMCP HTTP/SSE server

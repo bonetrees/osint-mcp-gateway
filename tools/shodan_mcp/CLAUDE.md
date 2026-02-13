@@ -50,9 +50,8 @@ src/shodan_mcp/
 
 ## Known Issues
 
-- Version mismatch: `pyproject.toml` says 0.3.0, `__init__.py` and `server.py` say 0.1.0 — `pyproject.toml` is the source of truth
 - `black` and `pylint` are in runtime dependencies; should be dev dependencies
-- ShodanClient methods are synchronous — they block the event loop under concurrent SSE use
+- ShodanClient methods are synchronous — `tools_fastmcp.py` wraps calls in `asyncio.to_thread()` but the client itself should be made async for true concurrency
 - IPv6 addresses not supported (validator rejects them)
 - Test suite covers validators and formatters; tool classes and client not yet tested
 
