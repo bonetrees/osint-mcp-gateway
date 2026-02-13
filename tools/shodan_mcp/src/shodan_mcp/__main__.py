@@ -43,6 +43,18 @@ def main():
         asyncio.run(stdio_main())
     else:
         # Use FastMCP HTTP/SSE server
+        if args.host not in ("127.0.0.1", "localhost"):
+            print(
+                "\n"
+                "WARNING: Binding to non-localhost address "
+                f"'{args.host}'.\n"
+                "  The SSE transport has no authentication. Anyone who can "
+                "reach this address\n"
+                "  can invoke tools and use your Shodan API credentials.\n"
+                "  Only proceed if you understand the risks.\n",
+                file=sys.stderr,
+            )
+
         print(f"Starting Shodan MCP Server with SSE transport on {args.host}:{args.port}...", file=sys.stderr)
         print(f"Connect Claude Desktop to: http://{args.host}:{args.port}/sse", file=sys.stderr)
 

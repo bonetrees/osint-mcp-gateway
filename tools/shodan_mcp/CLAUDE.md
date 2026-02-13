@@ -50,8 +50,7 @@ src/shodan_mcp/
 
 ## Known Issues
 
-- `black` and `pylint` are in runtime dependencies; should be dev dependencies
-- ShodanClient methods are synchronous — `tools_fastmcp.py` wraps calls in `asyncio.to_thread()` but the client itself should be made async for true concurrency
+- ShodanClient methods are synchronous — `tools_fastmcp.py` wraps calls in `asyncio.to_thread()` for non-blocking execution, but a fully async client would enable true concurrency
 - IPv6 addresses not supported (validator rejects them)
 - Test suite covers validators and formatters; tool classes and client not yet tested
 

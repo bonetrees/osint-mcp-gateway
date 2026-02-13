@@ -42,13 +42,17 @@ def validate_ip(ip: Optional[str]) -> Tuple[bool, Optional[str]]:
         return (False, f"Invalid IPv4 address format: {ip}")
 
 
-def validate_query(query: Optional[str]) -> Tuple[bool, Optional[str]]:
+def validate_query(
+    query: Optional[str], max_length: int = 1000
+) -> Tuple[bool, Optional[str]]:
     """Validate search query string.
 
-    Checks that a search query has been provided and is not empty or whitespace-only.
+    Checks that a search query has been provided, is not empty or whitespace-only,
+    and does not exceed the maximum length.
 
     Args:
         query: Search query to validate (can be None)
+        max_length: Maximum allowed query length in characters (default: 1000)
 
     Returns:
         Tuple of (is_valid, error_message) where error_message is None if valid
@@ -62,9 +66,17 @@ def validate_query(query: Optional[str]) -> Tuple[bool, Optional[str]]:
         (False, "Search query is required")
         >>> validate_query(None)
         (False, "Search query is required")
+        >>> validate_query("a" * 1001)
+        (False, "Search query too long (1001 characters, max 1000)")
     """
     if not query or not query.strip():
         return (False, "Search query is required")
+
+    if len(query) > max_length:
+        return (
+            False,
+            f"Search query too long ({len(query)} characters, max {max_length})",
+        )
 
     return (True, None)
 

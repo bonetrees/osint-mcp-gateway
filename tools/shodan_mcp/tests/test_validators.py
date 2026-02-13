@@ -116,6 +116,25 @@ class TestValidateQuery:
     def test_valid_query_with_surrounding_whitespace(self):
         assert validate_query("  apache  ") == (True, None)
 
+    def test_query_at_max_length(self):
+        query = "a" * 1000
+        assert validate_query(query) == (True, None)
+
+    def test_query_exceeds_max_length(self):
+        query = "a" * 1001
+        is_valid, error = validate_query(query)
+        assert is_valid is False
+        assert "too long" in error
+        assert "1001" in error
+        assert "1000" in error
+
+    def test_query_custom_max_length(self):
+        query = "a" * 50
+        assert validate_query(query, max_length=50) == (True, None)
+        is_valid, error = validate_query(query, max_length=49)
+        assert is_valid is False
+        assert "too long" in error
+
 
 class TestValidateLimit:
     """Tests for validate_limit."""

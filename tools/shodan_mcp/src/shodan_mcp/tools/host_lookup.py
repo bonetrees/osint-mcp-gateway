@@ -93,6 +93,15 @@ Tip: Use history=true for temporal analysis of how services have changed over ti
         history = arguments.get("history", False)
         minify = arguments.get("minify", False)
 
+        # Coerce to bool (MCP arguments may arrive as strings)
+        try:
+            history = bool(history)
+            minify = bool(minify)
+        except (TypeError, ValueError) as e:
+            error_msg = f"Invalid boolean argument: {e}"
+            logger.error(error_msg)
+            return [format_error(error_msg)]
+
         # Validate IP address
         is_valid, error_msg = validate_ip(ip)
         if not is_valid:

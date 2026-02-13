@@ -97,7 +97,15 @@ Tip: Start with broad queries, then narrow with additional filters. Use shodan_c
         # Extract arguments with defaults
         query = arguments.get("query")
         limit = arguments.get("limit", 10)
-        
+
+        # Coerce limit to int (MCP arguments may arrive as strings)
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError) as e:
+            error_msg = f"Invalid limit value: {e}"
+            logger.error(error_msg)
+            return [format_error(error_msg)]
+
         # Validate query
         is_valid, error_msg = validate_query(query)
         if not is_valid:
