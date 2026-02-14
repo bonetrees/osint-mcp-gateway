@@ -6,7 +6,7 @@ information about IP addresses including services, location, and organization de
 
 from mcp.types import Tool, TextContent
 from ..client import ShodanClient
-from ..validators import validate_ip
+from ..validators import validate_ip, coerce_bool
 from ..formatters import format_host_info, format_error
 from ..logging_config import setup_logging
 
@@ -92,6 +92,15 @@ Tip: Use history=true for temporal analysis of how services have changed over ti
         ip = arguments.get("ip")
         history = arguments.get("history", False)
         minify = arguments.get("minify", False)
+
+        # Coerce to bool (MCP arguments may arrive as strings like "true"/"false")
+        try:
+            history = coerce_bool(history, "history")
+            minify = coerce_bool(minify, "minify")
+        except (TypeError, ValueError) as e:
+            error_msg = f"Invalid boolean argument: {e}"
+            logger.error(error_msg)
+            return [format_error(error_msg)]
 
         # Validate IP address
         is_valid, error_msg = validate_ip(ip)

@@ -42,13 +42,17 @@ def validate_ip(ip: Optional[str]) -> Tuple[bool, Optional[str]]:
         return (False, f"Invalid IPv4 address format: {ip}")
 
 
-def validate_query(query: Optional[str]) -> Tuple[bool, Optional[str]]:
+def validate_query(
+    query: Optional[str], max_length: int = 1000
+) -> Tuple[bool, Optional[str]]:
     """Validate search query string.
 
-    Checks that a search query has been provided and is not empty or whitespace-only.
+    Checks that a search query has been provided, is not empty or whitespace-only,
+    and does not exceed the maximum length.
 
     Args:
         query: Search query to validate (can be None)
+        max_length: Maximum allowed query length in characters (default: 1000)
 
     Returns:
         Tuple of (is_valid, error_message) where error_message is None if valid
@@ -62,11 +66,115 @@ def validate_query(query: Optional[str]) -> Tuple[bool, Optional[str]]:
         (False, "Search query is required")
         >>> validate_query(None)
         (False, "Search query is required")
+        >>> validate_query("a" * 1001)
+        (False, "Search query too long (1001 characters, max 1000)")
     """
-    if not query or not query.strip():
+    if query is None:
         return (False, "Search query is required")
 
+    if not isinstance(query, str):
+        return (False, "Search query must be a string")
+
+    if not query.strip():
+        return (False, "Search query is required")
+
+    if len(query) > max_length:
+        return (
+            False,
+            f"Search query too long ({len(query)} characters, max {max_length})",
+        )
+
     return (True, None)
+
+
+_TRUTHY_STRINGS = {"true", "1", "yes", "y"}
+_FALSY_STRINGS = {"false", "0", "no", "n"}
+
+
+def coerce_bool(value: object, name: str) -> bool:
+    """Coerce an MCP argument to a boolean.
+
+    Handles bool, int (0/1), and common string representations.
+    Raises ValueError for anything that cannot be unambiguously converted.
+
+    Args:
+        value: The value to coerce
+        name: Argument name, used in error messages
+
+    Returns:
+        The coerced boolean value
+
+    Examples:
+        >>> coerce_bool(True, "flag")
+        True
+        >>> coerce_bool("false", "flag")
+        False
+        >>> coerce_bool(1, "flag")
+        True
+    """
+    if isinstance(value, bool):
+        return value
+
+    if isinstance(value, str):
+        normalised = value.strip().lower()
+        if normalised in _TRUTHY_STRINGS:
+            return True
+        if normalised in _FALSY_STRINGS:
+            return False
+        raise ValueError(
+            f"Invalid value for '{name}': {value!r}. "
+            "Expected 'true'/'false', 'yes'/'no', or '1'/'0'."
+        )
+
+    if isinstance(value, int):
+        if value in (0, 1):
+            return bool(value)
+        raise ValueError(
+            f"Invalid integer for '{name}': {value!r}. Only 0 or 1 are allowed."
+        )
+
+    raise ValueError(
+        f"Invalid type for '{name}': {type(value).__name__}. "
+        "Expected bool, str, or int."
+    )
+
+
+def coerce_int(value: object, name: str) -> int:
+    """Coerce an MCP argument to an integer.
+
+    Handles int and string representations. Rejects all other types (including bool).
+    Raises ValueError for invalid strings and TypeError for unsupported types.
+
+    Args:
+        value: The value to coerce
+        name: Argument name, used in error messages
+
+    Returns:
+        The coerced integer value
+
+    Examples:
+        >>> coerce_int(10, "limit")
+        10
+        >>> coerce_int("25", "limit")
+        25
+    """
+    if isinstance(value, bool):
+        raise TypeError(f"Invalid type for '{name}': bool is not a valid integer.")
+
+    if isinstance(value, int):
+        return value
+
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            raise ValueError(
+                f"Invalid value for '{name}': {value!r}. Expected an integer."
+            ) from None
+
+    raise TypeError(
+        f"Invalid type for '{name}': {type(value).__name__}. Expected int or str."
+    )
 
 
 def validate_limit(limit: Optional[int], min_val: int = 1, max_val: int = 100) -> int:

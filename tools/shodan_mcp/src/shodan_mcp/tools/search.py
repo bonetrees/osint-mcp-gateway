@@ -6,7 +6,7 @@ devices using Shodan's powerful search query syntax with filters and keywords.
 
 from mcp.types import Tool, TextContent
 from ..client import ShodanClient
-from ..validators import validate_query, validate_limit
+from ..validators import validate_query, validate_limit, coerce_int
 from ..formatters import format_search_results, format_error
 from ..logging_config import setup_logging
 
@@ -97,7 +97,15 @@ Tip: Start with broad queries, then narrow with additional filters. Use shodan_c
         # Extract arguments with defaults
         query = arguments.get("query")
         limit = arguments.get("limit", 10)
-        
+
+        # Coerce limit to int (MCP arguments may arrive as strings)
+        try:
+            limit = coerce_int(limit, "limit")
+        except (TypeError, ValueError) as e:
+            error_msg = f"Invalid limit value: {e}"
+            logger.error(error_msg)
+            return [format_error(error_msg)]
+
         # Validate query
         is_valid, error_msg = validate_query(query)
         if not is_valid:
