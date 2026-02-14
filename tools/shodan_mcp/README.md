@@ -34,7 +34,7 @@ An unofficial MCP (Model Context Protocol) server that provides Claude with acce
 
 ### Running the Server
 
-The server supports two transport modes:
+The server supports three transport modes:
 
 #### stdio Transport (Default)
 Best for direct Claude Desktop integration:
@@ -42,8 +42,14 @@ Best for direct Claude Desktop integration:
 poetry run python -m shodan_mcp
 ```
 
-#### SSE Transport (HTTP/SSE)
+#### Streamable HTTP Transport (Recommended for HTTP)
 Best for containerization, remote access, or gateway integration:
+```bash
+poetry run python -m shodan_mcp --transport streamable-http --port 8002
+```
+
+#### SSE Transport (Legacy)
+Preserved for backward compatibility with older MCP clients:
 ```bash
 poetry run python -m shodan_mcp --transport sse --port 8002
 ```
@@ -72,12 +78,12 @@ Add this configuration to your Claude Desktop config file:
 Replace `/path/to/your/shodan_mcp` with the actual path to this project.  
 Find your Poetry path with: `which poetry`
 
-#### Option 2: SSE Transport (via mcp-remote bridge)
+#### Option 2: Streamable HTTP Transport (via mcp-remote bridge)
 
-**Step 1:** Start the SSE server in a separate terminal:
+**Step 1:** Start the server in a separate terminal:
 ```bash
 cd /path/to/your/shodan_mcp
-poetry run python -m shodan_mcp --transport sse --port 8002
+poetry run python -m shodan_mcp --transport streamable-http --port 8002
 ```
 
 **Step 2:** Fix npm permissions (if needed):
@@ -94,7 +100,7 @@ sudo chown -R $(id -u):$(id -g) "$HOME/.npm"
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8002/sse"
+        "http://127.0.0.1:8002/mcp"
       ]
     }
   }
@@ -103,7 +109,32 @@ sudo chown -R $(id -u):$(id -g) "$HOME/.npm"
 
 **Step 4:** Restart Claude Desktop
 
-**Note:** The `mcp-remote` package acts as a bridge between Claude Desktop's stdio protocol and the SSE server.
+**Note:** The `mcp-remote` package acts as a bridge between Claude Desktop's stdio protocol and the HTTP server. If you encounter stale connections after restarting the server, kill the old mcp-remote process and restart the integration.
+
+#### Option 3: SSE Transport (Legacy, via mcp-remote bridge)
+
+For older MCP clients that don't support streamable HTTP:
+
+**Step 1:** Start the SSE server:
+```bash
+poetry run python -m shodan_mcp --transport sse --port 8002
+```
+
+**Step 2:** Configure Claude Desktop:
+```json
+{
+  "mcpServers": {
+    "shodan": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:8002/sse"
+      ]
+    }
+  }
+}
+```
 
 ## Available Tools
 
@@ -190,7 +221,8 @@ shodan_mcp/
 │       ├── __init__.py
 │       ├── __main__.py          # CLI entry point with transport selection
 │       ├── server.py            # Original stdio-based server
-│       ├── server_fastmcp.py    # FastMCP HTTP/SSE server
+│       ├── server_fastmcp.py    # FastMCP HTTP server entry point
+│       ├── fastmcp_instance.py  # Shared FastMCP instance + transport config
 │       ├── tools_fastmcp.py     # FastMCP tool adapters
 │       ├── client.py            # Shodan API client wrapper
 │       ├── validators.py        # Input validation utilities
@@ -208,10 +240,13 @@ shodan_mcp/
 ```
 
 ### Dependencies
-- `mcp` - Model Context Protocol SDK (stdio transport)
-- `fastmcp` - FastMCP framework (HTTP/SSE transport)
+- `mcp` (>=1.10.1) - Model Context Protocol SDK (stdio transport)
+- `fastmcp` (>=2.14.5) - FastMCP framework (streamable HTTP and SSE transports)
 - `shodan` - Official Shodan Python library
 - `python-decouple` - Environment variable management
+
+### Python Version
+Requires Python >=3.13, <4.0
 
 ## License
 

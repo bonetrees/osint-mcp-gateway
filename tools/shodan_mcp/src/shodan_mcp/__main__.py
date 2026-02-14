@@ -2,7 +2,8 @@
 Main entry point for the Shodan MCP server.
 Allows running the server with: python -m shodan_mcp
 
-Supports both stdio (for local Claude Desktop) and SSE (for HTTP/localhost development).
+Supports stdio (for local Claude Desktop), streamable-http (recommended for
+HTTP/localhost development), and sse (legacy HTTP transport).
 """
 
 import argparse
