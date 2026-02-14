@@ -124,6 +124,16 @@ class TestValidateQuery:
     def test_valid_query_with_surrounding_whitespace(self):
         assert validate_query("  apache  ") == (True, None)
 
+    def test_non_string_int_returns_type_error(self):
+        is_valid, error = validate_query(123)
+        assert is_valid is False
+        assert error == "Search query must be a string"
+
+    def test_non_string_list_returns_type_error(self):
+        is_valid, error = validate_query(["apache"])
+        assert is_valid is False
+        assert error == "Search query must be a string"
+
     def test_query_at_max_length(self):
         query = "a" * 1000
         assert validate_query(query) == (True, None)

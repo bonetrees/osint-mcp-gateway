@@ -7,6 +7,7 @@ Supports both stdio (for local Claude Desktop) and SSE (for HTTP/localhost devel
 
 import argparse
 import asyncio
+import ipaddress
 import sys
 
 
@@ -43,7 +44,15 @@ def main():
         asyncio.run(stdio_main())
     else:
         # Use FastMCP HTTP/SSE server
-        if args.host not in ("127.0.0.1", "localhost"):
+        def _is_loopback(host: str) -> bool:
+            if host == "localhost":
+                return True
+            try:
+                return ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                return False
+
+        if not _is_loopback(args.host):
             print(
                 "\n"
                 "WARNING: Binding to non-localhost address "

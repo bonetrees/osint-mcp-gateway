@@ -69,7 +69,13 @@ def validate_query(
         >>> validate_query("a" * 1001)
         (False, "Search query too long (1001 characters, max 1000)")
     """
-    if not query or not query.strip():
+    if query is None:
+        return (False, "Search query is required")
+
+    if not isinstance(query, str):
+        return (False, "Search query must be a string")
+
+    if not query.strip():
         return (False, "Search query is required")
 
     if len(query) > max_length:
@@ -136,8 +142,8 @@ def coerce_bool(value: object, name: str) -> bool:
 def coerce_int(value: object, name: str) -> int:
     """Coerce an MCP argument to an integer.
 
-    Handles int and string representations. Rejects floats with fractional parts.
-    Raises ValueError/TypeError for anything that cannot be converted.
+    Handles int and string representations. Rejects all other types (including bool).
+    Raises ValueError for invalid strings and TypeError for unsupported types.
 
     Args:
         value: The value to coerce
