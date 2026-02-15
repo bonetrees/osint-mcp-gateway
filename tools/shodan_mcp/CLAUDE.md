@@ -10,22 +10,20 @@ MCP server providing Claude with Shodan API access for IP lookups, service disco
 - `poetry run python -m shodan_mcp --transport sse --port 8002` — run server (SSE, legacy)
 - `poetry run black src/` — format code
 - `poetry run pylint src/` — lint code
-- `poetry run pytest tests/` — run tests (when tests exist)
+- `poetry run pytest tests/` — run tests
 
 ## Architecture
 
 ```
 src/shodan_mcp/
 ├── __main__.py          # CLI entrypoint, transport selection (stdio / streamable-http / sse)
-├── server.py            # Low-level MCP server (stdio transport)
-├── fastmcp_instance.py  # Shared FastMCP instance + run_kwargs for transport config
-├── server_fastmcp.py    # FastMCP server (HTTP transports)
-├── tools_fastmcp.py     # FastMCP adapter layer wrapping tool classes
+├── server.py            # FastMCP instance + client singleton + transport config
 ├── client.py            # ShodanClient wrapper around shodan library
 ├── validators.py        # Input validation (IP, query, limit)
 ├── formatters.py        # Response formatting to MCP TextContent
 ├── logging_config.py    # Dual logging: Python stdlib + MCP protocol
-└── tools/               # One module per tool, each with get_schema() + execute()
+└── tools/               # One module per tool, each a @mcp.tool() decorated function
+    ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
     ├── host_lookup.py   # shodan_host_lookup — IP address investigation
     ├── search.py        # shodan_search — device/service discovery
     ├── count.py         # shodan_count — result counting without data fetch
@@ -34,27 +32,31 @@ src/shodan_mcp/
 
 ## Key Patterns
 
-- **Tool registry**: `server.py` maps tool names to tool classes in `TOOLS` dict. New tools: add a class in `tools/`, register in the dict, and add a FastMCP wrapper in `tools_fastmcp.py`.
+- **Single registration path**: All tools are `@mcp.tool()` decorated async functions on the shared `FastMCP` instance in `server.py`. New tools: add a module in `tools/`, decorate with `@mcp.tool()`, import in `tools/__init__.py`.
+- **Lazy client singleton**: `server.get_client()` returns a cached `ShodanClient`, initialized on first call. Tool functions call `get_client()` — no module-level globals.
+- **Unified transports**: All three transports (stdio, streamable-http, SSE) use the same FastMCP instance and `mcp.run(transport=..., **run_kwargs)`. No branching between server implementations.
 - **Validation returns tuples**: validators return `(is_valid, error_message)` — check `is_valid` before proceeding.
 - **`validate_limit` clamps** rather than rejecting — out-of-range values are silently clamped to `[min_val, max_val]`.
-- **ShodanClient.from_environment()** returns `None` on failure (missing API key, bad key) — all callers must check for `None`.
-- **Triple transport**: stdio server uses low-level `mcp` SDK; HTTP transports (streamable-http and SSE) use `fastmcp` >=2.14.5. Both expose the same 4 tools. The FastMCP adapter in `tools_fastmcp.py` re-parses TextContent back to dicts — this is a known area for improvement.
-- **Transport config**: `fastmcp_instance.py` stores a `run_kwargs` dict populated by `configure(host, port)`. These are passed to `mcp.run(transport=..., **run_kwargs)` at startup. FastMCP 2.x deprecated `mcp.settings.host/port` — host and port must be passed directly to `mcp.run()`.
-- **Formatters produce TextContent** with a markdown header + JSON body. The `tools_fastmcp.py` adapter strips the header and parses JSON back out.
+- **ShodanClient.from_environment()** returns `None` on failure (missing API key, bad key) — `get_client()` handles this and logs a warning.
+- **Transport config**: `server.run_kwargs` dict is populated by `configure(host, port)`. These are passed to `mcp.run(transport=..., **run_kwargs)` at startup. FastMCP 2.x deprecated `mcp.settings.host/port` — host and port must be passed directly to `mcp.run()`.
+- **Tools return `list[TextContent]`**: FastMCP natively serializes `list[TextContent]` for all transports — no dict conversion or re-parsing needed.
+- **Circular import safety**: `server.py` creates `mcp` and `get_client()` but does NOT import from `tools/`. Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools` (triggering registration).
 
 ## Code Style
 
 - Python >=3.13, <4.0, type hints on all function signatures
 - Black for formatting, Pylint for linting
-- Comprehensive docstrings with Args/Returns/Examples on all public methods
+- Comprehensive docstrings with Args/Returns on all public functions
 - Use `logging_config.setup_logging()` for new loggers, not raw `logging.getLogger()`
 - Errors return `format_error()` TextContent, never raise through tool boundaries
+- Use `%s` lazy formatting in logging calls, not f-strings
 
 ## Known Issues
 
-- ShodanClient methods are synchronous — they block the event loop when called from `tools_fastmcp.py` (the `_execute_tool` helper awaits `tool_class.execute()`, but the underlying `client.host()`, `client.search()`, etc. are sync). Wrapping with `asyncio.to_thread()` or building an async client would fix this for concurrent SSE/streamable-http use
+- ShodanClient methods are synchronous — they block the event loop when called from async tool functions. Wrapping with `asyncio.to_thread()` or building an async client would fix this for concurrent HTTP use (planned for Phase 3)
 - IPv6 addresses not supported (validator rejects them)
-- Test suite covers validators and formatters; tool classes and client not yet tested
+- Test suite covers validators and formatters; tool functions and client not yet tested
+- MCP protocol-level logging (`MCPLoggerWrapper`) removed in Phase 1 — tools use stdlib logging only. Can be re-added via FastMCP context in a future phase
 
 ## Environment
 
@@ -63,7 +65,7 @@ src/shodan_mcp/
 
 ## Dependencies
 
-- `mcp` (>=1.24.0, <2.0.0) — MCP SDK
-- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework
+- `mcp` (>=1.24.0, <2.0.0) — MCP SDK (used for `mcp.types.TextContent`)
+- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (sole server/tool registration mechanism)
 - `shodan` (>=1.31.0) — Shodan Python library
 - `python-decouple` (>=3.8) — env var management
