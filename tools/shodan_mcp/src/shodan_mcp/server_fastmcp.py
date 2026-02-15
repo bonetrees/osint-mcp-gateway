@@ -5,7 +5,7 @@ Shodan MCP Server - FastMCP Implementation
 This server provides tools to interact with the Shodan API for IP address lookups,
 host information, and vulnerability scanning through the Model Context Protocol.
 
-Now using FastMCP with HTTP/SSE transport for localhost development.
+Now using FastMCP with streamable HTTP (recommended) and SSE (legacy) transports.
 """
 
 from .fastmcp_instance import mcp

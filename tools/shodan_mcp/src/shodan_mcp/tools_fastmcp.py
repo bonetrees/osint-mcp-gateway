@@ -70,7 +70,7 @@ async def _execute_tool(tool_class, arguments: dict, header_prefix: str) -> dict
 
     Note: The underlying ShodanClient methods are synchronous and will briefly
     block the event loop. Making the client async is tracked as a future
-    improvement. For the current localhost-only SSE use case this is acceptable.
+    improvement. For the current localhost-only HTTP use case this is acceptable.
 
     Args:
         tool_class: The tool class to execute (e.g. HostLookupTool).

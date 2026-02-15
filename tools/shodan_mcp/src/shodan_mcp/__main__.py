@@ -24,13 +24,13 @@ def main():
         "--port",
         type=int,
         default=8002,
-        help="Port for SSE transport (default: 8002)"
+        help="Port for HTTP transports (default: 8002)"
     )
     parser.add_argument(
         "--host",
         default="127.0.0.1",
         help=(
-            "Host for SSE transport (default: 127.0.0.1 - localhost only). "
+            "Host for HTTP transports (default: 127.0.0.1 - localhost only). "
             "WARNING: binding to non-localhost addresses (e.g. 0.0.0.0) exposes "
             "the server and Shodan API credentials over the network."
         )

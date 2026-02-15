@@ -15,7 +15,7 @@ from fastmcp import FastMCP
 mcp = FastMCP("Shodan MCP Server")
 
 # Transport kwargs passed to mcp.run(); populated by configure() before startup.
-run_kwargs: dict = {}
+run_kwargs: dict[str, str | int] = {}
 
 
 def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
