@@ -52,7 +52,7 @@ src/shodan_mcp/
 
 ## Known Issues
 
-- ShodanClient methods are synchronous — `tools_fastmcp.py` wraps calls in `asyncio.to_thread()` for non-blocking execution, but a fully async client would enable true concurrency
+- ShodanClient methods are synchronous — they block the event loop when called from `tools_fastmcp.py` (the `_execute_tool` helper awaits `tool_class.execute()`, but the underlying `client.host()`, `client.search()`, etc. are sync). Wrapping with `asyncio.to_thread()` or building an async client would fix this for concurrent SSE/streamable-http use
 - IPv6 addresses not supported (validator rejects them)
 - Test suite covers validators and formatters; tool classes and client not yet tested
 
