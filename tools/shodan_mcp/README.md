@@ -240,7 +240,7 @@ shodan_mcp/
 ```
 
 ### Dependencies
-- `mcp` (>=1.10.1) - Model Context Protocol SDK (stdio transport)
+- `mcp` (>=1.24.0, <2.0.0) - Model Context Protocol SDK (stdio transport)
 - `fastmcp` (>=2.14.5) - FastMCP framework (streamable HTTP and SSE transports)
 - `shodan` - Official Shodan Python library
 - `python-decouple` - Environment variable management

@@ -63,7 +63,7 @@ src/shodan_mcp/
 
 ## Dependencies
 
-- `mcp` (>=1.10.1, <2.0.0) — MCP SDK
+- `mcp` (>=1.24.0, <2.0.0) — MCP SDK
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework
 - `shodan` (>=1.31.0) — Shodan Python library
 - `python-decouple` (>=3.8) — env var management
