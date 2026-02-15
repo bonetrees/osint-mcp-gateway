@@ -61,7 +61,7 @@ async def shodan_count(query: str) -> list[TextContent]:
     try:
         count_info = client.count(query)
         total_count = count_info.get("total", 0)
-        logger.info("Count successful: %s results for '%s'", f"{total_count:,}", query)
+        logger.info("Count successful: %d results for '%s'", total_count, query)
         return [format_count_results(count_info, query)]
     except Exception as e:
         error_msg = f"Failed to count results: {e}"
