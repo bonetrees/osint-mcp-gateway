@@ -21,7 +21,7 @@ src/shodan_mcp/
 ├── client.py            # ShodanClient wrapper around shodan library
 ├── validators.py        # Input validation (IP, query, limit)
 ├── formatters.py        # Response formatting to MCP TextContent
-├── logging_config.py    # Dual logging: Python stdlib + MCP protocol
+├── logging_config.py    # Python stdlib logging setup (MCP protocol logging unused since Phase 1)
 └── tools/               # One module per tool, each a @mcp.tool() decorated function
     ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
     ├── host_lookup.py   # shodan_host_lookup — IP address investigation

@@ -11,6 +11,8 @@ Import order matters for circular-import safety:
   3. __main__.py  calls mcp.run()
 """
 
+import threading
+
 from fastmcp import FastMCP
 
 from .client import ShodanClient
@@ -48,20 +50,27 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
 # ---------------------------------------------------------------------------
 _client: ShodanClient | None = None
 _client_initialized: bool = False
+_client_lock: threading.Lock = threading.Lock()
 
 
 def get_client() -> ShodanClient | None:
     """Return the shared ShodanClient, initializing on first call.
 
+    Thread-safe: a lock guards first initialization so concurrent calls
+    (e.g. from asyncio.to_thread workers) cannot create duplicate clients.
+
     Returns:
         ShodanClient instance, or None if the API key is missing/invalid.
     """
-    global _client, _client_initialized
-    if not _client_initialized:
-        _client = ShodanClient.from_environment()
-        _client_initialized = True
-        if _client is None:
-            logger.warning(
-                "ShodanClient not available — SHODAN_API_KEY missing or invalid."
-            )
+    global _client, _client_initialized  # pylint: disable=global-statement
+    if _client_initialized:
+        return _client
+    with _client_lock:
+        if not _client_initialized:
+            _client = ShodanClient.from_environment()
+            _client_initialized = True
+            if _client is None:
+                logger.warning(
+                    "ShodanClient not available — SHODAN_API_KEY missing or invalid."
+                )
     return _client
