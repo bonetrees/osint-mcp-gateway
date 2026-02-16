@@ -26,7 +26,7 @@ logger = setup_logging("shodan-mcp.server")
 # Lifespan — creates and tears down the async Shodan client
 # ---------------------------------------------------------------------------
 @asynccontextmanager
-async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:
+async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:  # pylint: disable=unused-argument
     """Manage the ShodanAsyncClient lifecycle.
 
     Creates the client from environment on startup and closes it on

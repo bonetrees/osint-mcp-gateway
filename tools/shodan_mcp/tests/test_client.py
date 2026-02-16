@@ -149,7 +149,9 @@ class TestRequest:
     @pytest.mark.asyncio
     async def test_invalid_json_raises(self):
         def handler(request: httpx.Request):
-            return httpx.Response(200, content=b"not json", headers={"content-type": "text/plain"})
+            return httpx.Response(
+                200, content=b"not json", headers={"content-type": "text/plain"}
+            )
 
         client = ShodanAsyncClient(api_key="test-key")
         _inject_transport(client, handler)
@@ -292,7 +294,10 @@ class TestFromEnvironment:
     """Tests for ShodanAsyncClient.from_environment()."""
 
     def test_missing_key_raises(self):
-        with patch("shodan_mcp.client.config", side_effect=__import__("decouple").UndefinedValueError("SHODAN_API_KEY")):
+        with patch(
+            "shodan_mcp.client.config",
+            side_effect=__import__("decouple").UndefinedValueError("SHODAN_API_KEY"),
+        ):
             with pytest.raises(ShodanAPIError, match="SHODAN_API_KEY"):
                 ShodanAsyncClient.from_environment()
 

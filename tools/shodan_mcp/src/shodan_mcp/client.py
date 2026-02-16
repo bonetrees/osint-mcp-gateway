@@ -135,9 +135,7 @@ class ShodanAsyncClient:
 
         return data
 
-    async def host(
-        self, ip: str, history: bool = False, minify: bool = False
-    ) -> dict:
+    async def host(self, ip: str, history: bool = False, minify: bool = False) -> dict:
         """Look up host information for an IP address.
 
         Args:
@@ -173,10 +171,14 @@ class ShodanAsyncClient:
             ShodanAPIError: If the API call fails.
         """
         logger.info("Searching Shodan: %s", query)
-        return await self._request(
+        data = await self._request(
             "/shodan/host/search",
-            {"query": query, "minify": True},
+            {"query": query, "page": 1, "minify": True},
         )
+        # Shodan REST API returns up to 100 results per page; trim to limit
+        if "matches" in data and len(data["matches"]) > limit:
+            data["matches"] = data["matches"][:limit]
+        return data
 
     async def count(self, query: str) -> dict:
         """Count search results without fetching host data.
