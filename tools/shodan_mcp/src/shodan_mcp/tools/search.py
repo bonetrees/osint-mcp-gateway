@@ -10,7 +10,7 @@ from mcp.types import TextContent
 from pydantic import Field
 
 from ..server import mcp, get_client
-from ..validation_types import QueryStr, ClampedLimit
+from ..validation_types import QueryStr, ClampedLimit, LIMIT_DEFAULT
 from ..formatters import format_search_results, format_error
 from ..logging_config import setup_logging
 
@@ -25,7 +25,7 @@ async def shodan_search(
     limit: Annotated[
         ClampedLimit,
         Field(description="Maximum number of results (default: 10, max: 100)"),
-    ] = 10,
+    ] = LIMIT_DEFAULT,
 ) -> list[TextContent]:
     """Search Shodan's database using flexible query filters to find devices and services.
 

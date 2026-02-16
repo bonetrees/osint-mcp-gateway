@@ -85,7 +85,7 @@ QueryStr = Annotated[str, AfterValidator(validate_query)]
 
 _LIMIT_MIN: int = 1
 _LIMIT_MAX: int = 100
-_LIMIT_DEFAULT: int = 10
+LIMIT_DEFAULT: int = 10
 
 
 def clamp_limit(value: int) -> int:
