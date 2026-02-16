@@ -4,10 +4,13 @@ Enables discovery of Internet-connected devices using Shodan's search query
 syntax with filters and keywords.
 """
 
+from typing import Annotated
+
 from mcp.types import TextContent
+from pydantic import Field
 
 from ..server import mcp, get_client
-from ..validators import validate_query, validate_limit, coerce_int
+from ..validation_types import QueryStr, ClampedLimit
 from ..formatters import format_search_results, format_error
 from ..logging_config import setup_logging
 
@@ -16,8 +19,13 @@ logger = setup_logging("shodan-mcp.tools.search")
 
 @mcp.tool()
 async def shodan_search(
-    query: str,
-    limit: int = 10,
+    query: Annotated[
+        QueryStr, Field(description="Shodan search query using filters and keywords")
+    ],
+    limit: Annotated[
+        ClampedLimit,
+        Field(description="Maximum number of results (default: 10, max: 100)"),
+    ] = 10,
 ) -> list[TextContent]:
     """Search Shodan's database using flexible query filters to find devices and services.
 
@@ -55,23 +63,6 @@ async def shodan_search(
                 "Please check your SHODAN_API_KEY environment variable."
             )
         ]
-
-    # Coerce limit to int (MCP arguments may arrive as strings)
-    try:
-        limit = coerce_int(limit, "limit")
-    except (TypeError, ValueError) as e:
-        error_msg = f"Invalid limit value: {e}"
-        logger.error(error_msg)
-        return [format_error(error_msg)]
-
-    # Validate query
-    is_valid, error_msg = validate_query(query)
-    if not is_valid:
-        logger.error("Invalid query: %s", error_msg)
-        return [format_error(error_msg)]
-
-    # Clamp limit to valid range
-    limit = validate_limit(limit, min_val=1, max_val=100)
 
     logger.info("Searching Shodan: %s (limit=%d)", query, limit)
 

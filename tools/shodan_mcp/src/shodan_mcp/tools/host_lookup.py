@@ -4,10 +4,13 @@ Provides comprehensive information about IP addresses including services,
 location, and organization details.
 """
 
+from typing import Annotated
+
 from mcp.types import TextContent
+from pydantic import Field
 
 from ..server import mcp, get_client
-from ..validators import validate_ip, coerce_bool
+from ..validation_types import IPv4Str
 from ..formatters import format_host_info, format_error
 from ..logging_config import setup_logging
 
@@ -16,9 +19,13 @@ logger = setup_logging("shodan-mcp.tools.host_lookup")
 
 @mcp.tool()
 async def shodan_host_lookup(
-    ip: str,
-    history: bool = False,
-    minify: bool = False,
+    ip: Annotated[
+        IPv4Str, Field(description="IPv4 address to look up (e.g., '8.8.8.8')")
+    ],
+    history: Annotated[bool, Field(description="Include historical scan data")] = False,
+    minify: Annotated[
+        bool, Field(description="Return minimal data with only essential fields")
+    ] = False,
 ) -> list[TextContent]:
     """Look up comprehensive information about a specific IPv4 address using Shodan.
 
@@ -51,21 +58,6 @@ async def shodan_host_lookup(
                 "Please check your SHODAN_API_KEY environment variable."
             )
         ]
-
-    # Coerce booleans (MCP arguments may arrive as strings like "true"/"false")
-    try:
-        history = coerce_bool(history, "history")
-        minify = coerce_bool(minify, "minify")
-    except (TypeError, ValueError) as e:
-        error_msg = f"Invalid boolean argument: {e}"
-        logger.error(error_msg)
-        return [format_error(error_msg)]
-
-    # Validate IP address
-    is_valid, error_msg = validate_ip(ip)
-    if not is_valid:
-        logger.error("Invalid IP address: %s", error_msg)
-        return [format_error(error_msg)]
 
     logger.info("Looking up IP: %s (history=%s, minify=%s)", ip, history, minify)
 
