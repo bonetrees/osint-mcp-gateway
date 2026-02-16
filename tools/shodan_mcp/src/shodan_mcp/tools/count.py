@@ -7,9 +7,11 @@ queries.
 
 from typing import Annotated
 
+from fastmcp import Context
 from mcp.types import TextContent
 from pydantic import Field
 
+from ..client import ShodanAPIError
 from ..server import mcp, get_client
 from ..validation_types import QueryStr
 from ..formatters import format_count_results, format_error
@@ -20,6 +22,7 @@ logger = setup_logging("shodan-mcp.tools.count")
 
 @mcp.tool()
 async def shodan_count(
+    ctx: Context,
     query: Annotated[
         QueryStr,
         Field(description="Shodan search query (same syntax as shodan_search)"),
@@ -44,27 +47,25 @@ async def shodan_count(
     result scope and plan accordingly.
 
     Args:
+        ctx: FastMCP request context (injected automatically).
         query: Shodan search query (same syntax as shodan_search).
 
     Returns:
         List containing a single TextContent with formatted count results or error.
     """
-    client = get_client()
-    if not client:
-        return [
-            format_error(
-                "Shodan API not initialized. "
-                "Please check your SHODAN_API_KEY environment variable."
-            )
-        ]
+    client = get_client(ctx)
 
     logger.info("Counting Shodan results for: %s", query)
 
     try:
-        count_info = client.count(query)
+        count_info = await client.count(query)
         total_count = count_info.get("total", 0)
         logger.info("Count successful: %d results for '%s'", total_count, query)
         return [format_count_results(count_info, query)]
+    except ShodanAPIError as e:
+        error_msg = f"Failed to count results: {e}"
+        logger.error("Count error for '%s': %s", query, e)
+        return [format_error(error_msg)]
     except Exception as e:
         error_msg = f"Failed to count results: {e}"
         logger.error("Count error for '%s': %s", query, e)

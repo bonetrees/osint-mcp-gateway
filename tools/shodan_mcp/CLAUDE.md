@@ -17,8 +17,8 @@ MCP server providing Claude with Shodan API access for IP lookups, service disco
 ```
 src/shodan_mcp/
 ├── __main__.py          # CLI entrypoint, transport selection (stdio / streamable-http / sse)
-├── server.py            # FastMCP instance + client singleton + transport config
-├── client.py            # ShodanClient wrapper around shodan library
+├── server.py            # FastMCP instance + lifespan-managed client + transport config
+├── client.py            # ShodanAsyncClient — async httpx-based Shodan REST API wrapper
 ├── validation_types.py  # Pydantic Annotated types: IPv4Str, QueryStr, ClampedLimit
 ├── formatters.py        # Response formatting to MCP TextContent
 ├── logging_config.py    # Python stdlib logging setup (MCP protocol logging unused since Phase 1)
@@ -34,13 +34,14 @@ src/shodan_mcp/
 
 - **Single registration path**: All tools are `@mcp.tool()` decorated async functions on the shared `FastMCP` instance in `server.py`. New tools: add a module in `tools/`, decorate with `@mcp.tool()`, import in `tools/__init__.py`.
 - **Pydantic Annotated types for validation**: Tool params use `Annotated[IPv4Str, Field(...)]` etc. from `validation_types.py`. FastMCP validates inputs via Pydantic *before* the tool function executes — no manual validation boilerplate needed. Individual `Annotated` params (not `BaseModel`) keep MCP schemas flat.
-- **Lazy client singleton**: `server.get_client()` returns a cached `ShodanClient`, initialized on first call. Tool functions call `get_client()` — no module-level globals.
+- **Lifespan-managed async client**: `shodan_lifespan()` creates a `ShodanAsyncClient` on startup via FastMCP's lifespan pattern. Tool functions receive the client through `get_client(ctx)`, which extracts it from the request context. No manual singleton or threading machinery.
 - **Unified transports**: All three transports (stdio, streamable-http, SSE) use the same FastMCP instance and `mcp.run(transport=..., **run_kwargs)`. No branching between server implementations.
 - **`ClampedLimit` clamps** rather than rejecting — out-of-range values are silently clamped to `[1, 100]`.
-- **ShodanClient.from_environment()** returns `None` on failure (missing API key, bad key) — `get_client()` handles this and logs a warning.
+- **`ShodanAsyncClient.from_environment()`** raises `ShodanAPIError` on failure (missing API key) — fail-fast so the server never starts in a broken state. The error propagates through `mcp.run()` and is caught in `__main__.py`.
+- **Context injection**: Tool functions take `ctx: Context` as their first parameter. FastMCP strips it from the MCP schema via `without_injected_parameters()`, so clients never see it.
 - **Transport config**: `server.run_kwargs` dict is populated by `configure(host, port)`. These are passed to `mcp.run(transport=..., **run_kwargs)` at startup. FastMCP 2.x deprecated `mcp.settings.host/port` — host and port must be passed directly to `mcp.run()`.
 - **Tools return `list[TextContent]`**: FastMCP natively serializes `list[TextContent]` for all transports — no dict conversion or re-parsing needed.
-- **Circular import safety**: `server.py` creates `mcp` and `get_client()` but does NOT import from `tools/`. Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools` (triggering registration).
+- **Circular import safety**: `server.py` creates `mcp` and `get_client()` and imports `client.py` (no tool imports). Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools` (triggering registration). The lifespan function references `ShodanAsyncClient` but isn't called at import time.
 
 ## Code Style
 
@@ -53,9 +54,8 @@ src/shodan_mcp/
 
 ## Known Issues
 
-- ShodanClient methods are synchronous — they block the event loop when called from async tool functions. Wrapping with `asyncio.to_thread()` or building an async client would fix this for concurrent HTTP use (planned for Phase 3)
 - IPv6 addresses not supported (validator rejects them)
-- Test suite covers validation types (via `TypeAdapter`) and formatters; tool functions and client not yet tested
+- Test suite covers validation types (via `TypeAdapter`), formatters, and async client; tool functions not yet tested
 - MCP protocol-level logging (`MCPLoggerWrapper`) removed in Phase 1 — tools use stdlib logging only. Can be re-added via FastMCP context in a future phase
 
 ## Environment
@@ -67,5 +67,5 @@ src/shodan_mcp/
 
 - `mcp` (>=1.24.0, <2.0.0) — MCP SDK (used for `mcp.types.TextContent`)
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (sole server/tool registration mechanism)
-- `shodan` (>=1.31.0) — Shodan Python library
+- `httpx` (>=0.28.0) — Async HTTP client for Shodan REST API
 - `python-decouple` (>=3.8) — env var management

@@ -1,158 +1,206 @@
-"""Shodan API client wrapper.
+"""Async Shodan API client using httpx.
 
-This module provides a wrapper around the Shodan API with consistent error handling
-and logging. The ShodanClient class can be instantiated with an API key or loaded
-from environment variables, making it easier to test and mock.
+This module provides an async HTTP client that calls the Shodan REST API
+directly, replacing the synchronous ``shodan`` Python library. The
+``ShodanAsyncClient`` is an async context manager that manages the
+underlying ``httpx.AsyncClient`` lifecycle.
 """
 
-import shodan
+from types import TracebackType
+
+import httpx
 from decouple import config, UndefinedValueError
+
 from .logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.client")
 
 
-class ShodanClient:
-    """Wrapper around Shodan API with consistent error handling.
+class ShodanAPIError(Exception):
+    """Error returned by the Shodan API.
 
-    This class wraps the official Shodan Python library and provides:
-    - Consistent error handling and logging
-    - Environment-based initialization
-    - Mockable interface for testing
-
-    Example:
-        >>> client = ShodanClient.from_environment()
-        >>> if client:
-        ...     host_info = client.host("8.8.8.8")
+    Attributes:
+        message: Human-readable error description.
+        status_code: HTTP status code from the API response, or None for
+            non-HTTP errors (missing key, connection failure).
     """
 
-    def __init__(self, api_key: str):
-        """Initialize Shodan client with API key.
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
 
-        Args:
-            api_key: Shodan API key
 
-        Raises:
-            shodan.APIError: If API initialization fails
-        """
-        self._api = shodan.Shodan(api_key)
-        logger.info("Shodan API client initialized successfully")
+class ShodanAsyncClient:
+    """Async Shodan REST API client using httpx.
+
+    Use as an async context manager to ensure the underlying HTTP session
+    is properly closed on shutdown::
+
+        async with ShodanAsyncClient(api_key="...") as client:
+            info = await client.info()
+
+    Args:
+        api_key: Shodan API key.
+    """
+
+    def __init__(self, api_key: str) -> None:
+        self._api_key = api_key
+        self._http = httpx.AsyncClient(
+            base_url="https://api.shodan.io",
+            timeout=30.0,
+        )
+        logger.info("Shodan async client created")
+
+    async def __aenter__(self) -> "ShodanAsyncClient":
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        await self._http.aclose()
+        logger.info("Shodan async client closed")
 
     @classmethod
-    def from_environment(cls):
-        """Create client from SHODAN_API_KEY environment variable.
+    def from_environment(cls) -> "ShodanAsyncClient":
+        """Create client from ``SHODAN_API_KEY`` environment variable.
 
-        This is the recommended way to initialize the client in production.
-        It handles missing or invalid API keys gracefully by returning None
-        and logging appropriate error messages.
+        Unlike the previous sync client, this **raises** on failure so the
+        server never starts in a broken state.
 
         Returns:
-            ShodanClient instance or None if initialization fails
+            A new ``ShodanAsyncClient`` instance.
 
-        Example:
-            >>> client = ShodanClient.from_environment()
-            >>> if not client:
-            ...     print("Failed to initialize Shodan client")
+        Raises:
+            ShodanAPIError: If the environment variable is missing.
         """
         try:
             api_key = config("SHODAN_API_KEY")
-            return cls(api_key)
-        except UndefinedValueError:
-            logger.error("SHODAN_API_KEY environment variable not found")
-            return None
-        except shodan.APIError as e:
-            logger.error(f"Failed to initialize Shodan API: {e}")
-            return None
+        except UndefinedValueError as exc:
+            raise ShodanAPIError(
+                "SHODAN_API_KEY environment variable not set. "
+                "Get your key from https://account.shodan.io/ and add it to .env"
+            ) from exc
+        return cls(api_key)
 
-    def host(self, ip: str, history: bool = False, minify: bool = False) -> dict:
+    async def _request(self, path: str, params: dict | None = None) -> dict:
+        """Send a GET request to the Shodan API.
+
+        Args:
+            path: API endpoint path (e.g. ``/api-info``).
+            params: Additional query parameters (``key`` is added automatically).
+
+        Returns:
+            Parsed JSON response as a dictionary.
+
+        Raises:
+            ShodanAPIError: On HTTP errors, JSON parse failures, or API-level
+                error responses.
+        """
+        request_params = {"key": self._api_key}
+        if params:
+            request_params.update(params)
+
+        try:
+            response = await self._http.get(path, params=request_params)
+        except httpx.HTTPError as exc:
+            raise ShodanAPIError(f"Connection error: {exc}") from exc
+
+        if response.status_code in (401, 403):
+            raise ShodanAPIError(
+                "Invalid API key or insufficient permissions",
+                status_code=response.status_code,
+            )
+        if response.status_code == 502:
+            raise ShodanAPIError(
+                "Shodan API is temporarily unavailable (502)",
+                status_code=502,
+            )
+        if response.status_code != 200:
+            raise ShodanAPIError(
+                f"Unexpected HTTP {response.status_code}",
+                status_code=response.status_code,
+            )
+
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ShodanAPIError("Invalid JSON in API response") from exc
+
+        if isinstance(data, dict) and "error" in data:
+            raise ShodanAPIError(data["error"])
+
+        return data
+
+    async def host(
+        self, ip: str, history: bool = False, minify: bool = False
+    ) -> dict:
         """Look up host information for an IP address.
 
         Args:
-            ip: IPv4 address to look up
-            history: Include historical scan data (default: False)
-            minify: Return minimal data with only essential fields (default: False)
+            ip: IPv4 address to look up.
+            history: Include historical scan data.
+            minify: Return minimal data with only essential fields.
 
         Returns:
-            Dictionary containing host information including ports, services,
-            location, organization, and other metadata
+            Dictionary containing host information.
 
         Raises:
-            shodan.APIError: If the API call fails (invalid IP, quota exceeded, etc.)
-
-        Example:
-            >>> client = ShodanClient.from_environment()
-            >>> host_info = client.host("8.8.8.8")
-            >>> print(host_info['ports'])
-            [53, 443]
+            ShodanAPIError: If the API call fails.
         """
-        logger.info(f"Looking up host: {ip}")
-        return self._api.host(ip, history=history, minify=minify)
+        logger.info("Looking up host: %s", ip)
+        params: dict[str, str | bool] = {}
+        if history:
+            params["history"] = history
+        if minify:
+            params["minify"] = minify
+        return await self._request(f"/shodan/host/{ip}", params)
 
-    def search(self, query: str, limit: int = 10) -> dict:
+    async def search(self, query: str, limit: int = 10) -> dict:
         """Search Shodan database with a query.
 
         Args:
-            query: Shodan search query using filters and keywords
-                   Examples: 'apache port:80', 'country:US ssl:true'
-            limit: Maximum number of results to return (default: 10)
+            query: Shodan search query.
+            limit: Maximum number of results to return.
 
         Returns:
-            Dictionary containing search results with 'total' count and 'matches' list
+            Dictionary containing search results.
 
         Raises:
-            shodan.APIError: If the API call fails (invalid query, quota exceeded, etc.)
-
-        Example:
-            >>> client = ShodanClient.from_environment()
-            >>> results = client.search("apache country:US", limit=5)
-            >>> print(f"Found {results['total']} results")
+            ShodanAPIError: If the API call fails.
         """
-        logger.info(f"Searching Shodan: {query}")
-        return self._api.search(query, limit=limit)
+        logger.info("Searching Shodan: %s", query)
+        return await self._request(
+            "/shodan/host/search",
+            {"query": query, "minify": True},
+        )
 
-    def count(self, query: str) -> dict:
+    async def count(self, query: str) -> dict:
         """Count search results without fetching host data.
 
-        This is useful for understanding the scale of results before running
-        an expensive search operation. It's also cheaper in terms of API credits.
-
         Args:
-            query: Shodan search query using same syntax as search()
+            query: Shodan search query.
 
         Returns:
-            Dictionary containing 'total' count and optional 'facets' breakdown
+            Dictionary containing total count and optional facets.
 
         Raises:
-            shodan.APIError: If the API call fails
-
-        Example:
-            >>> client = ShodanClient.from_environment()
-            >>> count_info = client.count("apache port:80")
-            >>> print(f"Total Apache servers on port 80: {count_info['total']}")
+            ShodanAPIError: If the API call fails.
         """
-        logger.info(f"Counting results for: {query}")
-        return self._api.count(query)
+        logger.info("Counting results for: %s", query)
+        return await self._request("/shodan/host/count", {"query": query})
 
-    def info(self) -> dict:
+    async def info(self) -> dict:
         """Get account information including credits and plan details.
 
         Returns:
-            Dictionary containing account information:
-            - query_credits: Remaining query credits
-            - scan_credits: Remaining scan credits
-            - monitored_ips: Number of monitored IPs
-            - plan: Current subscription plan
-            - https: Whether HTTPS API access is enabled
-            - unlocked: Whether certain features are unlocked
-            - unlocked_left: Remaining unlocks
+            Dictionary containing account information.
 
         Raises:
-            shodan.APIError: If the API call fails
-
-        Example:
-            >>> client = ShodanClient.from_environment()
-            >>> info = client.info()
-            >>> print(f"Query credits remaining: {info['query_credits']}")
+            ShodanAPIError: If the API call fails.
         """
         logger.info("Fetching account information")
-        return self._api.info()
+        return await self._request("/api-info")

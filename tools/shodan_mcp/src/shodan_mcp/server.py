@@ -1,4 +1,4 @@
-"""Shodan MCP Server — FastMCP instance, client singleton, and transport config.
+"""Shodan MCP Server — FastMCP instance, lifespan-managed client, and transport config.
 
 This module is the shared core imported by tool modules and __main__.py.
 Tool modules import ``mcp`` and ``get_client`` to register @mcp.tool()
@@ -11,19 +11,48 @@ Import order matters for circular-import safety:
   3. __main__.py  calls mcp.run()
 """
 
-import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 
-from .client import ShodanClient
+from .client import ShodanAsyncClient
 from .logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.server")
 
+
+# ---------------------------------------------------------------------------
+# Lifespan — creates and tears down the async Shodan client
+# ---------------------------------------------------------------------------
+@asynccontextmanager
+async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:
+    """Manage the ShodanAsyncClient lifecycle.
+
+    Creates the client from environment on startup and closes it on
+    shutdown. The client is yielded in a dict so FastMCP stores it as
+    the lifespan result, accessible via ``ctx.fastmcp._lifespan_result``.
+
+    Args:
+        server: The FastMCP instance (unused but required by the lifespan protocol).
+
+    Yields:
+        Dictionary with ``"client"`` key containing the ``ShodanAsyncClient``.
+
+    Raises:
+        ShodanAPIError: If ``SHODAN_API_KEY`` is missing (propagates to ``mcp.run()``).
+    """
+    client = ShodanAsyncClient.from_environment()
+    async with client:
+        logger.info("Shodan async client ready")
+        yield {"client": client}
+    logger.info("Shodan async client shut down")
+
+
 # ---------------------------------------------------------------------------
 # FastMCP instance — sole tool-registration mechanism for all transports
 # ---------------------------------------------------------------------------
-mcp = FastMCP("Shodan MCP Server")
+mcp = FastMCP("Shodan MCP Server", lifespan=shodan_lifespan)
 
 # ---------------------------------------------------------------------------
 # Transport kwargs — populated by configure() before mcp.run()
@@ -45,32 +74,16 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
     run_kwargs["port"] = port
 
 
-# ---------------------------------------------------------------------------
-# Lazy-initialized ShodanClient singleton
-# ---------------------------------------------------------------------------
-_client: ShodanClient | None = None
-_client_initialized: bool = False
-_client_lock: threading.Lock = threading.Lock()
+def get_client(ctx: Context) -> ShodanAsyncClient:
+    """Extract the lifespan-managed ShodanAsyncClient from the request context.
 
+    All private-attribute access is isolated here so that if FastMCP adds a
+    public API for lifespan results in the future, only this function changes.
 
-def get_client() -> ShodanClient | None:
-    """Return the shared ShodanClient, initializing on first call.
-
-    Thread-safe: a lock guards first initialization so concurrent calls
-    (e.g. from asyncio.to_thread workers) cannot create duplicate clients.
+    Args:
+        ctx: FastMCP request context injected into tool functions.
 
     Returns:
-        ShodanClient instance, or None if the API key is missing/invalid.
+        The shared ``ShodanAsyncClient`` instance.
     """
-    global _client, _client_initialized  # pylint: disable=global-statement
-    if _client_initialized:
-        return _client
-    with _client_lock:
-        if not _client_initialized:
-            _client = ShodanClient.from_environment()
-            _client_initialized = True
-            if _client is None:
-                logger.warning(
-                    "ShodanClient not available — SHODAN_API_KEY missing or invalid."
-                )
-    return _client
+    return ctx.fastmcp._lifespan_result["client"]  # pylint: disable=protected-access
