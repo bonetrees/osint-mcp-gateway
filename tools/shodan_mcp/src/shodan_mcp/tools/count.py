@@ -5,10 +5,13 @@ actual host data. Useful for understanding result scale before running expensive
 queries.
 """
 
+from typing import Annotated
+
 from mcp.types import TextContent
+from pydantic import Field
 
 from ..server import mcp, get_client
-from ..validators import validate_query
+from ..validation_types import QueryStr
 from ..formatters import format_count_results, format_error
 from ..logging_config import setup_logging
 
@@ -16,7 +19,12 @@ logger = setup_logging("shodan-mcp.tools.count")
 
 
 @mcp.tool()
-async def shodan_count(query: str) -> list[TextContent]:
+async def shodan_count(
+    query: Annotated[
+        QueryStr,
+        Field(description="Shodan search query (same syntax as shodan_search)"),
+    ],
+) -> list[TextContent]:
     """Get the total count of search results for a Shodan query without fetching actual host data.
 
     This tool is essential for:
@@ -49,12 +57,6 @@ async def shodan_count(query: str) -> list[TextContent]:
                 "Please check your SHODAN_API_KEY environment variable."
             )
         ]
-
-    # Validate query
-    is_valid, error_msg = validate_query(query)
-    if not is_valid:
-        logger.error("Invalid query for count: %s", error_msg)
-        return [format_error(error_msg)]
 
     logger.info("Counting Shodan results for: %s", query)
 
