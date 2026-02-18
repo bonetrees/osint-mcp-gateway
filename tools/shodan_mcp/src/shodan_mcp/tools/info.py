@@ -4,8 +4,10 @@ Returns Shodan API account information including query credits, scan credits,
 subscription plan details, and feature access.
 """
 
+from fastmcp import Context
 from mcp.types import TextContent
 
+from ..client import ShodanAPIError
 from ..server import mcp, get_client
 from ..formatters import format_account_info, format_error
 from ..logging_config import setup_logging
@@ -14,7 +16,7 @@ logger = setup_logging("shodan-mcp.tools.info")
 
 
 @mcp.tool()
-async def shodan_info() -> list[TextContent]:
+async def shodan_info(ctx: Context) -> list[TextContent]:
     """Get information about your Shodan API account including usage limits and current status.
 
     Returns detailed account information:
@@ -32,22 +34,18 @@ async def shodan_info() -> list[TextContent]:
     Tip: Check this regularly during intensive research sessions to avoid
     hitting rate limits.
 
+    Args:
+        ctx: FastMCP request context (injected automatically).
+
     Returns:
         List containing a single TextContent with formatted account info or error.
     """
-    client = get_client()
-    if not client:
-        return [
-            format_error(
-                "Shodan API not initialized. "
-                "Please check your SHODAN_API_KEY environment variable."
-            )
-        ]
+    client = get_client(ctx)
 
     logger.info("Retrieving Shodan account information")
 
     try:
-        info = client.info()
+        info = await client.info()
         query_credits = info.get("query_credits")
         scan_credits = info.get("scan_credits")
         logger.info(
@@ -56,6 +54,10 @@ async def shodan_info() -> list[TextContent]:
             scan_credits,
         )
         return [format_account_info(info)]
+    except ShodanAPIError as e:
+        error_msg = f"Failed to retrieve account information: {e}"
+        logger.error("Account info error: %s", e)
+        return [format_error(error_msg)]
     except Exception as e:
         error_msg = f"Failed to retrieve account information: {e}"
         logger.error("Account info error: %s", e)

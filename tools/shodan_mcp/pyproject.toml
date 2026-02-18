@@ -1,17 +1,17 @@
 [project]
 name = "shodan-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "a simple mcp server to interact with the shodan api"
 authors = [
     {name = "bonetrees"}
 ]
 license = {text = "MIT"}
 readme = "README.md"
-requires-python = ">=3.13,<4.0"
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "mcp (>=1.24.0,<2.0.0)",
     "fastmcp (>=2.14.5,<3.0.0)",
-    "shodan (>=1.31.0,<2.0.0)",
+    "httpx (>=0.28.0,<1.0.0)",
     "python-decouple (>=3.8,<4.0)",
 ]
 
@@ -24,4 +24,5 @@ build-backend = "poetry.core.masonry.api"
 pytest = "^9.0.2"
 black = "^25.1.0"
 pylint = "^3.3.7"
+pytest-asyncio = "^1.0.0"
 

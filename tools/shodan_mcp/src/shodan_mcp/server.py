@@ -1,4 +1,4 @@
-"""Shodan MCP Server — FastMCP instance, client singleton, and transport config.
+"""Shodan MCP Server — FastMCP instance, lifespan-managed client, and transport config.
 
 This module is the shared core imported by tool modules and __main__.py.
 Tool modules import ``mcp`` and ``get_client`` to register @mcp.tool()
@@ -11,19 +11,48 @@ Import order matters for circular-import safety:
   3. __main__.py  calls mcp.run()
 """
 
-import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 
-from .client import ShodanClient
+from .client import ShodanAsyncClient
 from .logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.server")
 
+
+# ---------------------------------------------------------------------------
+# Lifespan — creates and tears down the async Shodan client
+# ---------------------------------------------------------------------------
+@asynccontextmanager
+async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:  # pylint: disable=unused-argument
+    """Manage the ShodanAsyncClient lifecycle.
+
+    Creates the client from environment on startup and closes it on
+    shutdown.  If ``SHODAN_API_KEY`` is not set the server still starts —
+    the error is deferred to the first tool call.
+
+    The client is yielded in a dict so FastMCP stores it as the lifespan
+    result.  Tools retrieve it via ``get_client(ctx)``.
+
+    Args:
+        server: The FastMCP instance (unused but required by the lifespan protocol).
+
+    Yields:
+        Dictionary with ``"client"`` key containing the ``ShodanAsyncClient``.
+    """
+    client = ShodanAsyncClient.from_environment()
+    async with client:
+        logger.info("Shodan async client ready")
+        yield {"client": client}
+    logger.info("Shodan async client shut down")
+
+
 # ---------------------------------------------------------------------------
 # FastMCP instance — sole tool-registration mechanism for all transports
 # ---------------------------------------------------------------------------
-mcp = FastMCP("Shodan MCP Server")
+mcp = FastMCP("Shodan MCP Server", lifespan=shodan_lifespan)
 
 # ---------------------------------------------------------------------------
 # Transport kwargs — populated by configure() before mcp.run()
@@ -45,32 +74,28 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
     run_kwargs["port"] = port
 
 
-# ---------------------------------------------------------------------------
-# Lazy-initialized ShodanClient singleton
-# ---------------------------------------------------------------------------
-_client: ShodanClient | None = None
-_client_initialized: bool = False
-_client_lock: threading.Lock = threading.Lock()
+def get_client(ctx: Context) -> ShodanAsyncClient:
+    """Extract the lifespan-managed ShodanAsyncClient from the request context.
 
+    FastMCP 2.x does not yet expose a public accessor for lifespan state,
+    so we read the private ``_lifespan_result`` dict.  All access is
+    isolated here so only this function needs updating when a public API
+    is added.
 
-def get_client() -> ShodanClient | None:
-    """Return the shared ShodanClient, initializing on first call.
-
-    Thread-safe: a lock guards first initialization so concurrent calls
-    (e.g. from asyncio.to_thread workers) cannot create duplicate clients.
+    Args:
+        ctx: FastMCP request context injected into tool functions.
 
     Returns:
-        ShodanClient instance, or None if the API key is missing/invalid.
+        The shared ``ShodanAsyncClient`` instance.
+
+    Raises:
+        RuntimeError: If the lifespan result is missing or does not contain
+            a ``"client"`` key (indicates a server configuration error).
     """
-    global _client, _client_initialized  # pylint: disable=global-statement
-    if _client_initialized:
-        return _client
-    with _client_lock:
-        if not _client_initialized:
-            _client = ShodanClient.from_environment()
-            _client_initialized = True
-            if _client is None:
-                logger.warning(
-                    "ShodanClient not available — SHODAN_API_KEY missing or invalid."
-                )
-    return _client
+    result = getattr(ctx.fastmcp, "_lifespan_result", None)
+    if result is None or "client" not in result:
+        raise RuntimeError(
+            "ShodanAsyncClient not found in lifespan state — "
+            "ensure shodan_lifespan is registered on the FastMCP instance"
+        )
+    return result["client"]
