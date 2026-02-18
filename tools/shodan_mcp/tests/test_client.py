@@ -161,7 +161,7 @@ class TestRequest:
 
         client = _make_client(handler)
         async with client:
-            with pytest.raises(ShodanAPIError, match="Connection error"):
+            with pytest.raises(ShodanAPIError, match="Connection error while communicating"):
                 await client._request("/test")
 
     @pytest.mark.asyncio

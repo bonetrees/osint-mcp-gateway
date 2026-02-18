@@ -111,14 +111,17 @@ class ShodanAsyncClient:
                 "Get your key from https://account.shodan.io/ and add it to .env"
             )
 
-        request_params = {"key": self._api_key}
-        if params:
-            request_params.update(params)
+        request_params = dict(params) if params else {}
+        request_params.pop("key", None)
+        request_params["key"] = self._api_key
 
         try:
             response = await self._http.get(path, params=request_params)
         except httpx.HTTPError as exc:
-            raise ShodanAPIError(f"Connection error: {exc}") from exc
+            logger.error("HTTP error calling Shodan API: %s", exc)
+            raise ShodanAPIError(
+                "Connection error while communicating with Shodan API"
+            ) from exc
 
         if response.status_code in (401, 403):
             raise ShodanAPIError(
