@@ -3,12 +3,10 @@
 Uses httpx.MockTransport for deterministic, network-free testing.
 """
 
-import json
 from unittest.mock import patch
 
 import httpx
 import pytest
-import pytest_asyncio
 
 from shodan_mcp.client import ShodanAPIError, ShodanAsyncClient
 
@@ -31,11 +29,11 @@ def _text_response(text, status_code=200):
     return httpx.Response(status_code, text=text)
 
 
-def _inject_transport(client: ShodanAsyncClient, handler) -> None:
-    """Replace the client's internal httpx client with a mock transport."""
-    client._http = httpx.AsyncClient(
-        transport=_make_transport(handler),
-        base_url="https://api.shodan.io",
+def _make_client(handler, *, api_key="test-key") -> ShodanAsyncClient:
+    """Create a ShodanAsyncClient with a mock transport for testing."""
+    return ShodanAsyncClient(
+        api_key=api_key,
+        _transport=_make_transport(handler),
     )
 
 
@@ -76,9 +74,7 @@ class TestRequest:
             assert request.url.params["key"] == "test-key"
             return _json_response(expected)
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client._request("/test")
         assert result == expected
@@ -90,9 +86,7 @@ class TestRequest:
             assert request.url.params["key"] == "test-key"
             return _json_response({"total": 42})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client._request("/test", {"query": "apache"})
         assert result["total"] == 42
@@ -102,9 +96,7 @@ class TestRequest:
         def handler(request: httpx.Request):
             return _json_response({"error": "Invalid API key"}, status_code=401)
 
-        client = ShodanAsyncClient(api_key="bad-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler, api_key="bad-key")
         async with client:
             with pytest.raises(ShodanAPIError, match="Invalid API key or insufficient"):
                 await client._request("/test")
@@ -114,9 +106,7 @@ class TestRequest:
         def handler(request: httpx.Request):
             return _json_response({"error": "Access denied"}, status_code=403)
 
-        client = ShodanAsyncClient(api_key="bad-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler, api_key="bad-key")
         async with client:
             with pytest.raises(ShodanAPIError) as exc_info:
                 await client._request("/test")
@@ -127,9 +117,7 @@ class TestRequest:
         def handler(request: httpx.Request):
             return _text_response("Bad Gateway", status_code=502)
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             with pytest.raises(ShodanAPIError, match="temporarily unavailable"):
                 await client._request("/test")
@@ -139,9 +127,7 @@ class TestRequest:
         def handler(request: httpx.Request):
             return _text_response("Not Found", status_code=404)
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             with pytest.raises(ShodanAPIError, match="Unexpected HTTP 404"):
                 await client._request("/test")
@@ -153,9 +139,7 @@ class TestRequest:
                 200, content=b"not json", headers={"content-type": "text/plain"}
             )
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             with pytest.raises(ShodanAPIError, match="Invalid JSON"):
                 await client._request("/test")
@@ -165,9 +149,7 @@ class TestRequest:
         def handler(request: httpx.Request):
             return _json_response({"error": "No information available for that IP."})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             with pytest.raises(ShodanAPIError, match="No information available"):
                 await client._request("/test")
@@ -177,11 +159,19 @@ class TestRequest:
         def handler(request: httpx.Request):
             raise httpx.ConnectError("Connection refused")
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             with pytest.raises(ShodanAPIError, match="Connection error"):
+                await client._request("/test")
+
+    @pytest.mark.asyncio
+    async def test_missing_api_key_raises(self):
+        def handler(request: httpx.Request):
+            return _json_response({})
+
+        client = _make_client(handler, api_key=None)
+        async with client:
+            with pytest.raises(ShodanAPIError, match="SHODAN_API_KEY"):
                 await client._request("/test")
 
 
@@ -197,9 +187,7 @@ class TestHost:
             assert request.url.path == "/shodan/host/8.8.8.8"
             return _json_response({"ip_str": "8.8.8.8", "ports": [53, 443]})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client.host("8.8.8.8")
         assert result["ip_str"] == "8.8.8.8"
@@ -211,9 +199,7 @@ class TestHost:
             assert "minify" in request.url.params
             return _json_response({"ip_str": "1.1.1.1", "ports": []})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             await client.host("1.1.1.1", history=True, minify=True)
 
@@ -224,9 +210,7 @@ class TestHost:
             assert "minify" not in request.url.params
             return _json_response({"ip_str": "1.1.1.1", "ports": []})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             await client.host("1.1.1.1")
 
@@ -239,12 +223,10 @@ class TestSearch:
         def handler(request: httpx.Request):
             assert request.url.path == "/shodan/host/search"
             assert request.url.params["query"] == "apache"
-            assert request.url.params["minify"] == "True"
+            assert request.url.params["minify"] == "true"
             return _json_response({"matches": [], "total": 0})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client.search("apache")
         assert result["total"] == 0
@@ -260,9 +242,7 @@ class TestCount:
             assert request.url.params["query"] == "nginx"
             return _json_response({"total": 12345})
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client.count("nginx")
         assert result["total"] == 12345
@@ -279,9 +259,7 @@ class TestInfo:
             assert request.url.path == "/api-info"
             return _json_response(expected)
 
-        client = ShodanAsyncClient(api_key="test-key")
-        _inject_transport(client, handler)
-
+        client = _make_client(handler)
         async with client:
             result = await client.info()
         assert result == expected
@@ -293,18 +271,20 @@ class TestInfo:
 class TestFromEnvironment:
     """Tests for ShodanAsyncClient.from_environment()."""
 
-    def test_missing_key_raises(self):
+    def test_missing_key_returns_client_with_none_key(self):
         with patch(
             "shodan_mcp.client.config",
             side_effect=__import__("decouple").UndefinedValueError("SHODAN_API_KEY"),
         ):
-            with pytest.raises(ShodanAPIError, match="SHODAN_API_KEY"):
-                ShodanAsyncClient.from_environment()
+            client = ShodanAsyncClient.from_environment()
+            assert isinstance(client, ShodanAsyncClient)
+            assert client._api_key is None
 
     def test_valid_key_returns_client(self):
         with patch("shodan_mcp.client.config", return_value="test-api-key"):
             client = ShodanAsyncClient.from_environment()
             assert isinstance(client, ShodanAsyncClient)
+            assert client._api_key == "test-api-key"
 
 
 # ---------------------------------------------------------------------------

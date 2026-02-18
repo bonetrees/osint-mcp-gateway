@@ -41,12 +41,19 @@ class ShodanAsyncClient:
             info = await client.info()
 
     Args:
-        api_key: Shodan API key.
+        api_key: Shodan API key, or ``None`` to defer the error to first call.
+        _transport: Optional httpx transport override (used in tests).
     """
 
-    def __init__(self, api_key: str) -> None:
+    def __init__(
+        self,
+        api_key: str | None,
+        *,
+        _transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         self._api_key = api_key
         self._http = httpx.AsyncClient(
+            transport=_transport,
             base_url="https://api.shodan.io",
             timeout=30.0,
         )
@@ -68,22 +75,20 @@ class ShodanAsyncClient:
     def from_environment(cls) -> "ShodanAsyncClient":
         """Create client from ``SHODAN_API_KEY`` environment variable.
 
-        Unlike the previous sync client, this **raises** on failure so the
-        server never starts in a broken state.
+        If the key is missing the client is still created — the error is
+        deferred to the first API call so the server can start and report
+        the problem through the MCP tool response instead of crashing.
 
         Returns:
-            A new ``ShodanAsyncClient`` instance.
-
-        Raises:
-            ShodanAPIError: If the environment variable is missing.
+            A new ``ShodanAsyncClient`` instance (api_key may be ``None``).
         """
         try:
             api_key = config("SHODAN_API_KEY")
-        except UndefinedValueError as exc:
-            raise ShodanAPIError(
-                "SHODAN_API_KEY environment variable not set. "
-                "Get your key from https://account.shodan.io/ and add it to .env"
-            ) from exc
+        except UndefinedValueError:
+            logger.warning(
+                "SHODAN_API_KEY not set — client created but API calls will fail"
+            )
+            api_key = None
         return cls(api_key)
 
     async def _request(self, path: str, params: dict | None = None) -> dict:
@@ -100,6 +105,12 @@ class ShodanAsyncClient:
             ShodanAPIError: On HTTP errors, JSON parse failures, or API-level
                 error responses.
         """
+        if self._api_key is None:
+            raise ShodanAPIError(
+                "SHODAN_API_KEY environment variable not set. "
+                "Get your key from https://account.shodan.io/ and add it to .env"
+            )
+
         request_params = {"key": self._api_key}
         if params:
             request_params.update(params)

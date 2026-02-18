@@ -30,17 +30,17 @@ async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:  # pylint: di
     """Manage the ShodanAsyncClient lifecycle.
 
     Creates the client from environment on startup and closes it on
-    shutdown. The client is yielded in a dict so FastMCP stores it as
-    the lifespan result, accessible via ``ctx.fastmcp._lifespan_result``.
+    shutdown.  If ``SHODAN_API_KEY`` is not set the server still starts —
+    the error is deferred to the first tool call.
+
+    The client is yielded in a dict so FastMCP stores it as the lifespan
+    result.  Tools retrieve it via ``get_client(ctx)``.
 
     Args:
         server: The FastMCP instance (unused but required by the lifespan protocol).
 
     Yields:
         Dictionary with ``"client"`` key containing the ``ShodanAsyncClient``.
-
-    Raises:
-        ShodanAPIError: If ``SHODAN_API_KEY`` is missing (propagates to ``mcp.run()``).
     """
     client = ShodanAsyncClient.from_environment()
     async with client:
@@ -77,13 +77,25 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
 def get_client(ctx: Context) -> ShodanAsyncClient:
     """Extract the lifespan-managed ShodanAsyncClient from the request context.
 
-    All private-attribute access is isolated here so that if FastMCP adds a
-    public API for lifespan results in the future, only this function changes.
+    FastMCP 2.x does not yet expose a public accessor for lifespan state,
+    so we read the private ``_lifespan_result`` dict.  All access is
+    isolated here so only this function needs updating when a public API
+    is added.
 
     Args:
         ctx: FastMCP request context injected into tool functions.
 
     Returns:
         The shared ``ShodanAsyncClient`` instance.
+
+    Raises:
+        RuntimeError: If the lifespan result is missing or does not contain
+            a ``"client"`` key (indicates a server configuration error).
     """
-    return ctx.fastmcp._lifespan_result["client"]  # pylint: disable=protected-access
+    result = getattr(ctx.fastmcp, "_lifespan_result", None)
+    if result is None or "client" not in result:
+        raise RuntimeError(
+            "ShodanAsyncClient not found in lifespan state — "
+            "ensure shodan_lifespan is registered on the FastMCP instance"
+        )
+    return result["client"]

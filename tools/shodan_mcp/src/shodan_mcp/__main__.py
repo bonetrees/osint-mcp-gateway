@@ -11,7 +11,6 @@ import argparse
 import ipaddress
 import sys
 
-from .client import ShodanAPIError
 from .server import mcp, configure, run_kwargs
 
 # Importing tools triggers @mcp.tool() registration on the shared mcp instance.
@@ -84,16 +83,7 @@ def main() -> None:
 
         configure(host=args.host, port=args.port)
 
-    try:
-        mcp.run(transport=args.transport, **run_kwargs)
-    except ShodanAPIError as e:
-        print(
-            f"\nError: {e}\n"
-            "Set SHODAN_API_KEY in your .env file or environment.\n"
-            "Get your key from https://account.shodan.io/",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+    mcp.run(transport=args.transport, **run_kwargs)
 
 
 if __name__ == "__main__":
