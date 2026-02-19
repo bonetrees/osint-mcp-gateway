@@ -222,7 +222,7 @@ src/shodan_mcp/
 - `python-decouple` (>=3.8) — Environment variable management
 
 ### Python Version
-Requires Python >=3.13, <4.0
+Requires Python 3.13.x (>=3.13, <3.14)
 
 ### Commands
 ```bash
