@@ -41,6 +41,7 @@ src/shodan_mcp/
 - **Transport config**: `server.run_kwargs` dict is populated by `configure(host, port)`. These are passed to `mcp.run(transport=..., **run_kwargs)` at startup. FastMCP 2.x deprecated `mcp.settings.host/port` — host and port must be passed directly to `mcp.run()`.
 - **Tools return `dict`**: FastMCP serializes to `TextContent` (JSON text) and provides `structured_content` (raw dict). Each tool module contains a private `_curate_*()` function that extracts/renames fields from raw Shodan API responses.
 - **Errors raise `ToolError`**: Tool functions raise `fastmcp.exceptions.ToolError` for API errors — FastMCP converts this to `is_error=True` MCP response. Unhandled exceptions are caught by FastMCP itself.
+- **Tool annotations and tags**: All tools declare `annotations` (MCP `ToolAnnotations` hints) and `tags` (FastMCP categorization) in their `@mcp.tool()` decorator. All tools are `readOnlyHint=True` (no state modification). External-querying tools (`host_lookup`, `search`, `count`) use `openWorldHint=True`; `shodan_info` uses `openWorldHint=False` (queries own account, not external hosts).
 - **Circular import safety**: `server.py` creates `mcp` and `get_client()` and imports `client.py` (no tool imports). Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools` (triggering registration). The lifespan function references `ShodanAsyncClient` but isn't called at import time.
 
 ## Code Style

@@ -36,7 +36,14 @@ def _curate_count_results(count_data: dict, query: str) -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations={
+        "title": "Shodan Count",
+        "readOnlyHint": True,
+        "openWorldHint": True,
+    },
+    tags={"shodan", "reconnaissance"},
+)
 async def shodan_count(
     ctx: Context,
     query: Annotated[
