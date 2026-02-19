@@ -56,7 +56,14 @@ def _curate_host_info(host_data: dict) -> dict:
     return response
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations={
+        "title": "Shodan Host Lookup",
+        "readOnlyHint": True,
+        "openWorldHint": True,
+    },
+    tags={"shodan", "reconnaissance"},
+)
 async def shodan_host_lookup(
     ctx: Context,
     ip: Annotated[

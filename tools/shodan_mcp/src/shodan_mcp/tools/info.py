@@ -34,7 +34,14 @@ def _curate_account_info(info: dict) -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations={
+        "title": "Shodan Account Info",
+        "readOnlyHint": True,
+        "openWorldHint": False,
+    },
+    tags={"shodan", "account"},
+)
 async def shodan_info(ctx: Context) -> dict:
     """Get information about your Shodan API account including usage limits and current status.
 

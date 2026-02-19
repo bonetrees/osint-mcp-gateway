@@ -52,7 +52,14 @@ def _curate_search_results(results: dict, query: str) -> dict:
     return response
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations={
+        "title": "Shodan Search",
+        "readOnlyHint": True,
+        "openWorldHint": True,
+    },
+    tags={"shodan", "reconnaissance"},
+)
 async def shodan_search(
     ctx: Context,
     query: Annotated[
