@@ -7,16 +7,53 @@ location, and organization details.
 from typing import Annotated
 
 from fastmcp import Context
-from mcp.types import TextContent
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from ..client import ShodanAPIError
 from ..server import mcp, get_client
 from ..validation_types import IPv4Str
-from ..formatters import format_host_info, format_error
 from ..logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.tools.host_lookup")
+
+
+def _curate_host_info(host_data: dict) -> dict:
+    """Extract and rename fields from raw Shodan host data.
+
+    Args:
+        host_data: Raw host data from Shodan API.
+
+    Returns:
+        Curated dict with normalized field names and truncated banners.
+    """
+    response = {
+        "ip": host_data.get("ip_str"),
+        "country": host_data.get("country_name"),
+        "city": host_data.get("city"),
+        "organization": host_data.get("org"),
+        "isp": host_data.get("isp"),
+        "asn": host_data.get("asn"),
+        "ports": host_data.get("ports", []),
+        "hostnames": host_data.get("hostnames", []),
+        "last_update": host_data.get("last_update"),
+        "services": [],
+    }
+
+    for service in host_data.get("data", []):
+        banner_raw = service.get("data", "")
+        service_info = {
+            "port": service.get("port"),
+            "protocol": service.get("transport"),
+            "service": service.get("product"),
+            "version": service.get("version"),
+            "banner": (
+                banner_raw[:200] + "..." if len(banner_raw) > 200 else banner_raw
+            ),
+        }
+        response["services"].append(service_info)
+
+    return response
 
 
 @mcp.tool()
@@ -29,7 +66,7 @@ async def shodan_host_lookup(
     minify: Annotated[
         bool, Field(description="Return minimal data with only essential fields")
     ] = False,
-) -> list[TextContent]:
+) -> dict:
     """Look up comprehensive information about a specific IPv4 address using Shodan.
 
     This tool provides detailed host intelligence including:
@@ -52,7 +89,7 @@ async def shodan_host_lookup(
         minify: Return minimal data with only essential fields (default: False).
 
     Returns:
-        List containing a single TextContent with formatted host info or error.
+        Curated dict with host information.
     """
     client = get_client(ctx)
 
@@ -62,12 +99,7 @@ async def shodan_host_lookup(
         host_info = await client.host(ip, history=history, minify=minify)
         port_count = len(host_info.get("ports", []))
         logger.info("Successfully retrieved info for %s: %d ports", ip, port_count)
-        return [format_host_info(host_info, ip)]
+        return _curate_host_info(host_info)
     except ShodanAPIError as e:
-        error_msg = f"Failed to look up host: {e}"
         logger.error("Host lookup error for %s: %s", ip, e)
-        return [format_error(error_msg)]
-    except Exception as e:
-        error_msg = f"Failed to look up host: {e}"
-        logger.error("Host lookup error for %s: %s", ip, e)
-        return [format_error(error_msg)]
+        raise ToolError(f"Failed to look up host: {e}") from e

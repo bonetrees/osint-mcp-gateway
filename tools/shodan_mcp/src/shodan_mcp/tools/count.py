@@ -8,16 +8,32 @@ queries.
 from typing import Annotated
 
 from fastmcp import Context
-from mcp.types import TextContent
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from ..client import ShodanAPIError
 from ..server import mcp, get_client
 from ..validation_types import QueryStr
-from ..formatters import format_count_results, format_error
 from ..logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.tools.count")
+
+
+def _curate_count_results(count_data: dict, query: str) -> dict:
+    """Extract fields from raw Shodan count data.
+
+    Args:
+        count_data: Raw count data from Shodan API.
+        query: Original search query (included in response for context).
+
+    Returns:
+        Curated dict with total count and facets.
+    """
+    return {
+        "query": query,
+        "total_results": count_data.get("total", 0),
+        "facets": count_data.get("facets", {}),
+    }
 
 
 @mcp.tool()
@@ -27,7 +43,7 @@ async def shodan_count(
         QueryStr,
         Field(description="Shodan search query (same syntax as shodan_search)"),
     ],
-) -> list[TextContent]:
+) -> dict:
     """Get the total count of search results for a Shodan query without fetching actual host data.
 
     This tool is essential for:
@@ -51,7 +67,7 @@ async def shodan_count(
         query: Shodan search query (same syntax as shodan_search).
 
     Returns:
-        List containing a single TextContent with formatted count results or error.
+        Curated dict with count results.
     """
     client = get_client(ctx)
 
@@ -61,12 +77,7 @@ async def shodan_count(
         count_info = await client.count(query)
         total_count = count_info.get("total", 0)
         logger.info("Count successful: %d results for '%s'", total_count, query)
-        return [format_count_results(count_info, query)]
+        return _curate_count_results(count_info, query)
     except ShodanAPIError as e:
-        error_msg = f"Failed to count results: {e}"
         logger.error("Count error for '%s': %s", query, e)
-        return [format_error(error_msg)]
-    except Exception as e:
-        error_msg = f"Failed to count results: {e}"
-        logger.error("Count error for '%s': %s", query, e)
-        return [format_error(error_msg)]
+        raise ToolError(f"Failed to count results: {e}") from e

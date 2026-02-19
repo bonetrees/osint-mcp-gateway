@@ -7,16 +7,49 @@ syntax with filters and keywords.
 from typing import Annotated
 
 from fastmcp import Context
-from mcp.types import TextContent
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from ..client import ShodanAPIError
 from ..server import mcp, get_client
 from ..validation_types import QueryStr, ClampedLimit, LIMIT_DEFAULT
-from ..formatters import format_search_results, format_error
 from ..logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.tools.search")
+
+
+def _curate_search_results(results: dict, query: str) -> dict:
+    """Extract and rename fields from raw Shodan search results.
+
+    Args:
+        results: Raw search results from Shodan API.
+        query: Original search query (included in response for context).
+
+    Returns:
+        Curated dict with normalized field names.
+    """
+    response = {
+        "query": query,
+        "total_results": results.get("total", 0),
+        "results_returned": len(results.get("matches", [])),
+        "matches": [],
+    }
+
+    for match in results.get("matches", []):
+        match_info = {
+            "ip": match.get("ip_str"),
+            "port": match.get("port"),
+            "protocol": match.get("transport"),
+            "country": match.get("location", {}).get("country_name"),
+            "city": match.get("location", {}).get("city"),
+            "organization": match.get("org"),
+            "service": match.get("product"),
+            "version": match.get("version"),
+            "timestamp": match.get("timestamp"),
+        }
+        response["matches"].append(match_info)
+
+    return response
 
 
 @mcp.tool()
@@ -29,7 +62,7 @@ async def shodan_search(
         ClampedLimit,
         Field(description="Maximum number of results (default: 10, max: 100)"),
     ] = LIMIT_DEFAULT,
-) -> list[TextContent]:
+) -> dict:
     """Search Shodan's database using flexible query filters to find devices and services.
 
     This tool enables discovery of Internet-connected devices using Shodan's
@@ -57,7 +90,7 @@ async def shodan_search(
         limit: Maximum number of results (default: 10, max: 100).
 
     Returns:
-        List containing a single TextContent with formatted search results or error.
+        Curated dict with search results.
     """
     client = get_client(ctx)
 
@@ -73,12 +106,7 @@ async def shodan_search(
             total_results,
             query,
         )
-        return [format_search_results(results, query)]
+        return _curate_search_results(results, query)
     except ShodanAPIError as e:
-        error_msg = f"Failed to search Shodan: {e}"
         logger.error("Search error for '%s': %s", query, e)
-        return [format_error(error_msg)]
-    except Exception as e:
-        error_msg = f"Failed to search Shodan: {e}"
-        logger.error("Search error for '%s': %s", query, e)
-        return [format_error(error_msg)]
+        raise ToolError(f"Failed to search Shodan: {e}") from e

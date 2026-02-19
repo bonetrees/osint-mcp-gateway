@@ -5,18 +5,37 @@ subscription plan details, and feature access.
 """
 
 from fastmcp import Context
-from mcp.types import TextContent
+from fastmcp.exceptions import ToolError
 
 from ..client import ShodanAPIError
 from ..server import mcp, get_client
-from ..formatters import format_account_info, format_error
 from ..logging_config import setup_logging
 
 logger = setup_logging("shodan-mcp.tools.info")
 
 
+def _curate_account_info(info: dict) -> dict:
+    """Extract fields from raw Shodan account info.
+
+    Args:
+        info: Raw account info from Shodan API.
+
+    Returns:
+        Curated dict with account details.
+    """
+    return {
+        "query_credits": info.get("query_credits"),
+        "scan_credits": info.get("scan_credits"),
+        "monitored_ips": info.get("monitored_ips"),
+        "plan": info.get("plan"),
+        "https": info.get("https"),
+        "unlocked": info.get("unlocked"),
+        "unlocked_left": info.get("unlocked_left"),
+    }
+
+
 @mcp.tool()
-async def shodan_info(ctx: Context) -> list[TextContent]:
+async def shodan_info(ctx: Context) -> dict:
     """Get information about your Shodan API account including usage limits and current status.
 
     Returns detailed account information:
@@ -38,7 +57,7 @@ async def shodan_info(ctx: Context) -> list[TextContent]:
         ctx: FastMCP request context (injected automatically).
 
     Returns:
-        List containing a single TextContent with formatted account info or error.
+        Curated dict with account information.
     """
     client = get_client(ctx)
 
@@ -53,12 +72,7 @@ async def shodan_info(ctx: Context) -> list[TextContent]:
             query_credits,
             scan_credits,
         )
-        return [format_account_info(info)]
+        return _curate_account_info(info)
     except ShodanAPIError as e:
-        error_msg = f"Failed to retrieve account information: {e}"
         logger.error("Account info error: %s", e)
-        return [format_error(error_msg)]
-    except Exception as e:
-        error_msg = f"Failed to retrieve account information: {e}"
-        logger.error("Account info error: %s", e)
-        return [format_error(error_msg)]
+        raise ToolError(f"Failed to retrieve account information: {e}") from e
