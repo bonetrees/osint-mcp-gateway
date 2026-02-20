@@ -1,18 +1,19 @@
 """Integration tests for Shodan MCP tool functions.
 
-Tests the full tool pipeline: FastMCP validation → tool function →
-get_client(ctx) → client call → _curate_*() → return dict.
+Tests the full tool pipeline: FastMCP validation -> tool function ->
+get_client(ctx) -> client call -> _curate_*() -> return dict.
 
 Uses FastMCP's in-memory Client(mcp) pattern with a mock ShodanAsyncClient.
 The production mcp instance, lifespan, get_client(), and tool registration
-all run untouched — only the HTTP client is replaced.
+all run untouched -- only the HTTP client is replaced.
 """
 
+import importlib
 import json
+import pkgutil
 from unittest.mock import AsyncMock, patch
 
 import pytest
-import pytest_asyncio
 from fastmcp import Client
 
 from shodan_mcp.client import ShodanAPIError
@@ -46,7 +47,7 @@ def mock_shodan():
     return MockShodanClient()
 
 
-@pytest_asyncio.fixture()
+@pytest.fixture()
 async def tool_client(mock_shodan):
     """Yield (fastmcp_client, mock_shodan) with the mock patched in.
 
@@ -56,23 +57,33 @@ async def tool_client(mock_shodan):
     from_environment alone isn't enough for per-test isolation.
     """
     from shodan_mcp.server import mcp  # noqa: E402
-    import shodan_mcp.tools  # noqa: F401, E402 — triggers tool registration
+    import shodan_mcp.tools  # noqa: F401, E402 -- triggers tool registration
 
-    with (
+    # Dynamically discover tool submodules and patch get_client
+    tool_modules = [
+        importlib.import_module(f"shodan_mcp.tools.{mod_info.name}")
+        for mod_info in pkgutil.iter_modules(shodan_mcp.tools.__path__)
+    ]
+
+    patches = [
         patch(
             "shodan_mcp.server.ShodanAsyncClient.from_environment",
             return_value=mock_shodan,
         ),
-        patch(
-            "shodan_mcp.tools.host_lookup.get_client",
-            return_value=mock_shodan,
-        ),
-        patch("shodan_mcp.tools.search.get_client", return_value=mock_shodan),
-        patch("shodan_mcp.tools.count.get_client", return_value=mock_shodan),
-        patch("shodan_mcp.tools.info.get_client", return_value=mock_shodan),
-    ):
+    ] + [
+        patch.object(mod, "get_client", return_value=mock_shodan)
+        for mod in tool_modules
+        if hasattr(mod, "get_client")
+    ]
+
+    for p in patches:
+        p.start()
+    try:
         async with Client(mcp) as client:
             yield client, mock_shodan
+    finally:
+        for p in patches:
+            p.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -102,7 +113,6 @@ async def call_tool_expect_error(
 class TestShodanHostLookup:
     """Tests for shodan_host_lookup tool."""
 
-    @pytest.mark.asyncio
     async def test_happy_path(self, tool_client):
         client, mock = tool_client
         mock.host.return_value = {
@@ -137,7 +147,6 @@ class TestShodanHostLookup:
         # Tool calls: client.host(ip, history=history, minify=minify)
         mock.host.assert_awaited_once_with("8.8.8.8", history=False, minify=False)
 
-    @pytest.mark.asyncio
     async def test_forwards_history_and_minify(self, tool_client):
         client, mock = tool_client
         mock.host.return_value = {
@@ -153,7 +162,6 @@ class TestShodanHostLookup:
 
         mock.host.assert_awaited_once_with("1.1.1.1", history=True, minify=True)
 
-    @pytest.mark.asyncio
     async def test_api_error_returns_error_response(self, tool_client):
         client, mock = tool_client
         mock.host.side_effect = ShodanAPIError("No information available for that IP.")
@@ -164,7 +172,6 @@ class TestShodanHostLookup:
 
         assert "Failed to look up host" in text
 
-    @pytest.mark.asyncio
     async def test_invalid_ip_rejected(self, tool_client):
         client, _ = tool_client
 
@@ -174,7 +181,6 @@ class TestShodanHostLookup:
 
         assert "Invalid IPv4 address" in text or "validation" in text.lower()
 
-    @pytest.mark.asyncio
     async def test_missing_ip_rejected(self, tool_client):
         client, _ = tool_client
 
@@ -190,7 +196,6 @@ class TestShodanHostLookup:
 class TestShodanSearch:
     """Tests for shodan_search tool."""
 
-    @pytest.mark.asyncio
     async def test_happy_path(self, tool_client):
         client, mock = tool_client
         mock.search.return_value = {
@@ -217,7 +222,6 @@ class TestShodanSearch:
         assert result["matches"][0]["ip"] == "1.2.3.4"
         assert result["matches"][0]["service"] == "nginx"
 
-    @pytest.mark.asyncio
     async def test_default_limit(self, tool_client):
         client, mock = tool_client
         mock.search.return_value = {"total": 0, "matches": []}
@@ -227,7 +231,6 @@ class TestShodanSearch:
         # Tool calls: client.search(query, limit=limit)
         mock.search.assert_awaited_once_with("apache", limit=10)
 
-    @pytest.mark.asyncio
     async def test_custom_limit_forwarded(self, tool_client):
         client, mock = tool_client
         mock.search.return_value = {"total": 0, "matches": []}
@@ -236,7 +239,6 @@ class TestShodanSearch:
 
         mock.search.assert_awaited_once_with("apache", limit=50)
 
-    @pytest.mark.asyncio
     async def test_api_error_returns_error_response(self, tool_client):
         client, mock = tool_client
         mock.search.side_effect = ShodanAPIError("Access denied")
@@ -245,7 +247,6 @@ class TestShodanSearch:
 
         assert "Failed to search Shodan" in text
 
-    @pytest.mark.asyncio
     async def test_empty_query_rejected(self, tool_client):
         client, _ = tool_client
 
@@ -253,7 +254,6 @@ class TestShodanSearch:
 
         assert "required" in text.lower() or "empty" in text.lower() or text
 
-    @pytest.mark.asyncio
     async def test_limit_clamped_to_max(self, tool_client):
         """Limit > 100 is clamped to 100 by ClampedLimit validator."""
         client, mock = tool_client
@@ -270,7 +270,6 @@ class TestShodanSearch:
 class TestShodanCount:
     """Tests for shodan_count tool."""
 
-    @pytest.mark.asyncio
     async def test_happy_path(self, tool_client):
         client, mock = tool_client
         mock.count.return_value = {
@@ -286,7 +285,6 @@ class TestShodanCount:
         # Tool calls: client.count(query)
         mock.count.assert_awaited_once_with("apache")
 
-    @pytest.mark.asyncio
     async def test_api_error_returns_error_response(self, tool_client):
         client, mock = tool_client
         mock.count.side_effect = ShodanAPIError("Rate limit exceeded")
@@ -295,7 +293,6 @@ class TestShodanCount:
 
         assert "Failed to count results" in text
 
-    @pytest.mark.asyncio
     async def test_empty_query_rejected(self, tool_client):
         client, _ = tool_client
 
@@ -310,7 +307,6 @@ class TestShodanCount:
 class TestShodanInfo:
     """Tests for shodan_info tool."""
 
-    @pytest.mark.asyncio
     async def test_happy_path(self, tool_client):
         client, mock = tool_client
         mock.info.return_value = {
@@ -331,7 +327,6 @@ class TestShodanInfo:
         assert result["unlocked"] is True
         mock.info.assert_awaited_once()
 
-    @pytest.mark.asyncio
     async def test_api_error_returns_error_response(self, tool_client):
         client, mock = tool_client
         mock.info.side_effect = ShodanAPIError("Invalid API key")

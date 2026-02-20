@@ -66,7 +66,6 @@ class TestShodanAPIError:
 class TestRequest:
     """Tests for ShodanAsyncClient._request()."""
 
-    @pytest.mark.asyncio
     async def test_success(self):
         expected = {"ports": [80, 443], "ip_str": "1.2.3.4"}
 
@@ -79,7 +78,6 @@ class TestRequest:
             result = await client._request("/test")
         assert result == expected
 
-    @pytest.mark.asyncio
     async def test_extra_params_forwarded(self):
         def handler(request: httpx.Request):
             assert request.url.params["query"] == "apache"
@@ -91,7 +89,6 @@ class TestRequest:
             result = await client._request("/test", {"query": "apache"})
         assert result["total"] == 42
 
-    @pytest.mark.asyncio
     async def test_401_raises(self):
         def handler(request: httpx.Request):
             return _json_response({"error": "Invalid API key"}, status_code=401)
@@ -101,7 +98,6 @@ class TestRequest:
             with pytest.raises(ShodanAPIError, match="Invalid API key or insufficient"):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_403_raises(self):
         def handler(request: httpx.Request):
             return _json_response({"error": "Access denied"}, status_code=403)
@@ -112,7 +108,6 @@ class TestRequest:
                 await client._request("/test")
             assert exc_info.value.status_code == 403
 
-    @pytest.mark.asyncio
     async def test_502_raises(self):
         def handler(request: httpx.Request):
             return _text_response("Bad Gateway", status_code=502)
@@ -122,7 +117,6 @@ class TestRequest:
             with pytest.raises(ShodanAPIError, match="temporarily unavailable"):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_unexpected_status_code(self):
         def handler(request: httpx.Request):
             return _text_response("Not Found", status_code=404)
@@ -132,7 +126,6 @@ class TestRequest:
             with pytest.raises(ShodanAPIError, match="Unexpected HTTP 404"):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_invalid_json_raises(self):
         def handler(request: httpx.Request):
             return httpx.Response(
@@ -144,7 +137,6 @@ class TestRequest:
             with pytest.raises(ShodanAPIError, match="Invalid JSON"):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_api_error_in_body(self):
         def handler(request: httpx.Request):
             return _json_response({"error": "No information available for that IP."})
@@ -154,17 +146,17 @@ class TestRequest:
             with pytest.raises(ShodanAPIError, match="No information available"):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_connection_error(self):
         def handler(request: httpx.Request):
             raise httpx.ConnectError("Connection refused")
 
         client = _make_client(handler)
         async with client:
-            with pytest.raises(ShodanAPIError, match="Connection error while communicating"):
+            with pytest.raises(
+                ShodanAPIError, match="Connection error while communicating"
+            ):
                 await client._request("/test")
 
-    @pytest.mark.asyncio
     async def test_missing_api_key_raises(self):
         def handler(request: httpx.Request):
             return _json_response({})
@@ -181,7 +173,6 @@ class TestRequest:
 class TestHost:
     """Tests for ShodanAsyncClient.host()."""
 
-    @pytest.mark.asyncio
     async def test_correct_endpoint(self):
         def handler(request: httpx.Request):
             assert request.url.path == "/shodan/host/8.8.8.8"
@@ -192,7 +183,6 @@ class TestHost:
             result = await client.host("8.8.8.8")
         assert result["ip_str"] == "8.8.8.8"
 
-    @pytest.mark.asyncio
     async def test_history_and_minify_params(self):
         def handler(request: httpx.Request):
             assert "history" in request.url.params
@@ -203,7 +193,6 @@ class TestHost:
         async with client:
             await client.host("1.1.1.1", history=True, minify=True)
 
-    @pytest.mark.asyncio
     async def test_no_optional_params_by_default(self):
         def handler(request: httpx.Request):
             assert "history" not in request.url.params
@@ -218,7 +207,6 @@ class TestHost:
 class TestSearch:
     """Tests for ShodanAsyncClient.search()."""
 
-    @pytest.mark.asyncio
     async def test_correct_endpoint_and_params(self):
         def handler(request: httpx.Request):
             assert request.url.path == "/shodan/host/search"
@@ -235,7 +223,6 @@ class TestSearch:
 class TestCount:
     """Tests for ShodanAsyncClient.count()."""
 
-    @pytest.mark.asyncio
     async def test_correct_endpoint_and_params(self):
         def handler(request: httpx.Request):
             assert request.url.path == "/shodan/host/count"
@@ -251,7 +238,6 @@ class TestCount:
 class TestInfo:
     """Tests for ShodanAsyncClient.info()."""
 
-    @pytest.mark.asyncio
     async def test_correct_endpoint(self):
         expected = {"query_credits": 100, "scan_credits": 50, "plan": "dev"}
 
@@ -293,7 +279,6 @@ class TestFromEnvironment:
 class TestContextManager:
     """Tests for async context manager behavior."""
 
-    @pytest.mark.asyncio
     async def test_aclose_called_on_exit(self):
         client = ShodanAsyncClient(api_key="test-key")
         async with client:
