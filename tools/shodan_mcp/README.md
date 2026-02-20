@@ -186,67 +186,51 @@ Once connected, you can ask Claude things like:
 
 ## Logging
 
-The server provides comprehensive logging at multiple levels:
-
-### MCP Protocol Logging
-Log messages are sent to the connected MCP client (like Claude Desktop) and appear in the client's interface. This includes:
-- **Debug**: Detailed execution information
-- **Info**: General operational messages
-- **Warning**: Important notices (e.g., sensitive searches)
-- **Error**: Error conditions and failures
-
-### Server-side Logging
-Traditional Python logging for debugging and monitoring. Logs are written to the console.
+The server uses Python stdlib logging. Logs are written to stderr for debugging and monitoring.
 
 ### Configuration
-Control logging levels via environment variables:
+Control the logging level via environment variable:
 
 ```bash
 # Python logging level (DEBUG, INFO, WARNING, ERROR)
 SHODAN_MCP_LOG_LEVEL=INFO
-
-# MCP protocol logging level (what gets sent to Claude)
-SHODAN_MCP_PROTOCOL_LOG_LEVEL=INFO
 ```
 
-Add these to your `.env` file to customize logging behavior.
+Add this to your `.env` file to customize logging behavior.
 
 ## Development
 
 ### Project Structure
 ```
-shodan_mcp/
-├── src/
-│   └── shodan_mcp/
-│       ├── __init__.py
-│       ├── __main__.py          # CLI entry point with transport selection
-│       ├── server.py            # Original stdio-based server
-│       ├── server_fastmcp.py    # FastMCP HTTP server entry point
-│       ├── fastmcp_instance.py  # Shared FastMCP instance + transport config
-│       ├── tools_fastmcp.py     # FastMCP tool adapters
-│       ├── client.py            # Shodan API client wrapper
-│       ├── validators.py        # Input validation utilities
-│       ├── formatters.py        # Response formatting utilities
-│       ├── logging_config.py    # Logging configuration
-│       └── tools/               # Modular tool implementations
-│           ├── __init__.py
-│           ├── host_lookup.py
-│           ├── search.py
-│           ├── count.py
-│           └── info.py
-├── .env.example
-├── pyproject.toml
-└── README.md
+src/shodan_mcp/
+├── __main__.py          # CLI entrypoint, transport selection (stdio / streamable-http / sse)
+├── server.py            # FastMCP instance + lifespan-managed client + transport config
+├── client.py            # ShodanAsyncClient — async httpx-based Shodan REST API wrapper
+├── validation_types.py  # Pydantic Annotated types: IPv4Str, QueryStr, ClampedLimit
+├── logging_config.py    # Python stdlib logging setup
+└── tools/               # One module per tool, each a @mcp.tool() decorated function
+    ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
+    ├── host_lookup.py   # shodan_host_lookup + _curate_host_info
+    ├── search.py        # shodan_search + _curate_search_results
+    ├── count.py         # shodan_count + _curate_count_results
+    └── info.py          # shodan_info + _curate_account_info
 ```
 
 ### Dependencies
-- `mcp` (>=1.24.0, <2.0.0) - Model Context Protocol SDK (stdio transport)
-- `fastmcp` (>=2.14.5) - FastMCP framework (streamable HTTP and SSE transports)
-- `shodan` - Official Shodan Python library
-- `python-decouple` - Environment variable management
+- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, serialization); `mcp` is a transitive dependency
+- `httpx` (>=0.28.0) — Async HTTP client for Shodan REST API
+- `python-decouple` (>=3.8) — Environment variable management
 
 ### Python Version
-Requires Python >=3.13, <4.0
+Requires Python 3.13.x (>=3.13, <3.14)
+
+### Commands
+```bash
+poetry install               # Install dependencies
+poetry run pytest tests/ -v  # Run tests
+poetry run black src/        # Format code
+poetry run pylint src/       # Lint code
+```
 
 ## License
 

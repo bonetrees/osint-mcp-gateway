@@ -56,7 +56,7 @@ src/shodan_mcp/
 ## Known Issues
 
 - IPv6 addresses not supported (validator rejects them)
-- Test suite covers validation types (via `TypeAdapter`), curators (`_curate_*()` functions), and async client; tool functions not yet tested
+- Test suite covers validation types (via `TypeAdapter`), curators (`_curate_*()` functions), async client, and tool-level integration (via `fastmcp.Client(mcp)` with mocked `ShodanAsyncClient`)
 - MCP protocol-level logging (`MCPLoggerWrapper`) removed in Phase 1 — tools use stdlib logging only. Can be re-added via FastMCP context in a future phase
 
 ## Environment
