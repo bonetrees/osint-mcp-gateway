@@ -57,12 +57,12 @@ src/shodan_mcp/
 
 - IPv6 addresses not supported (validator rejects them)
 - Test suite covers validation types (via `TypeAdapter`), curators (`_curate_*()` functions), async client, and tool-level integration (via `fastmcp.Client(mcp)` with mocked `ShodanAsyncClient`)
-- MCP protocol-level logging (`MCPLoggerWrapper`) removed in Phase 1 — tools use stdlib logging only. Can be re-added via FastMCP context in a future phase
+- `get_client()` accesses `ctx.fastmcp._lifespan_result` (private attribute) to retrieve the lifespan-managed client. FastMCP 2.x has no public accessor for this. All private-attribute access is isolated in `get_client()` with validation. Swap for a public accessor when FastMCP provides one.
 
 ## Environment
 
 - Requires `SHODAN_API_KEY` in `.env` — get from https://account.shodan.io/
-- Optional: `SHODAN_MCP_LOG_LEVEL` and `SHODAN_MCP_PROTOCOL_LOG_LEVEL` (default: INFO)
+- Optional: `SHODAN_MCP_LOG_LEVEL` (default: INFO)
 
 ## Dependencies
 
