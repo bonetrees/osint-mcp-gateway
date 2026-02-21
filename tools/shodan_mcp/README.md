@@ -136,6 +136,47 @@ poetry run python -m shodan_mcp --transport sse --port 8002
 }
 ```
 
+### Docker
+
+Run the server in a container using Docker Compose (from the repo root):
+
+```bash
+# Set your API key (or add to a .env file at the repo root)
+export SHODAN_API_KEY=your_key_here
+
+# Start the server
+docker compose up shodan -d
+
+# Verify it's running
+curl http://localhost:9102/health
+```
+
+The server runs on `http://localhost:9102/mcp` (streamable-http transport).
+
+To connect Claude Desktop, add to your `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "shodan": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "http://localhost:9102/mcp"
+      ]
+    }
+  }
+}
+```
+
+Or standalone without Compose:
+
+```bash
+cd tools/shodan_mcp
+docker build -t shodan-mcp .
+docker run --rm -e SHODAN_API_KEY=$SHODAN_API_KEY -p 9102:8000 shodan-mcp
+```
+
 ## Available Tools
 
 ### 1. `shodan_host_lookup`
