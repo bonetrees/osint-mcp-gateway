@@ -117,6 +117,10 @@ def validate_ipv4(value: str) -> str:
     for part in parts:
         if not part.isdigit():
             raise ValueError(f"Invalid IPv4 address: '{value}'")
+        if len(part) > 1 and part[0] == "0":
+            raise ValueError(
+                f"Invalid IPv4 address: '{value}' (leading zeros not allowed)"
+            )
         num = int(part)
         if not 0 <= num <= 255:
             raise ValueError(f"Invalid IPv4 address: '{value}'")
@@ -131,7 +135,7 @@ IPv4Str = Annotated[str, AfterValidator(validate_ipv4)]
 # URLStr
 # ---------------------------------------------------------------------------
 
-_URL_RE = re.compile(r"https?://[^\s/$.?#].[^\s]*", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://[^\s]+", re.IGNORECASE)
 
 
 def validate_url(value: str) -> str:

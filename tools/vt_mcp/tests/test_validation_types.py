@@ -121,6 +121,11 @@ class TestDomainStr:
         result = self.adapter.validate_python("my-domain.example.com")
         assert result == "my-domain.example.com"
 
+    def test_label_exceeding_63_chars_rejected(self) -> None:
+        overlong_label_domain = "a" * 64 + ".example.com"
+        with pytest.raises(ValidationError):
+            self.adapter.validate_python(overlong_label_domain)
+
 
 # ---------------------------------------------------------------------------
 # IPv4Str
@@ -176,6 +181,12 @@ class TestIPv4Str:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("8.8. 8.8")
 
+    def test_leading_zeros_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            self.adapter.validate_python("192.168.001.1")
+        with pytest.raises(ValidationError):
+            self.adapter.validate_python("010.0.0.1")
+
     def test_empty_string_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("")
@@ -214,6 +225,18 @@ class TestURLStr:
     def test_ftp_scheme_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("ftp://example.com")
+
+    def test_url_with_fragment(self) -> None:
+        result = self.adapter.validate_python("https://example.com#section")
+        assert result == "https://example.com#section"
+
+    def test_url_with_dollar_sign(self) -> None:
+        result = self.adapter.validate_python("https://example.com/$test")
+        assert result == "https://example.com/$test"
+
+    def test_url_with_minimal_host(self) -> None:
+        result = self.adapter.validate_python("https://a.b")
+        assert result == "https://a.b"
 
     def test_trailing_junk_rejected(self) -> None:
         with pytest.raises(ValidationError):
