@@ -30,15 +30,14 @@ docker-compose.yml Local orchestration
 
 - **[PROJECT_VISION.md](docs/PROJECT_VISION.md)** - What we're building and why
 - **[DEPLOYMENT.md](docs/DEPLOYMENT.md)** - Docker/Cloud Run deployment strategy
-- **[TOOLS.md](docs/TOOLS.md)** - Inventory of all OSINT tools
-- **[DEVELOPMENT.md](docs/DEVELOPMENT.md)** - Development guidelines and tool usage ⚠️ **READ THIS FIRST**
+- **[MCP_SERVER_TEMPLATE.md](docs/MCP_SERVER_TEMPLATE.md)** - Reference architecture and patterns for building new MCP servers
 
 ## Usage
 
-See individual tool READMEs for specific documentation. For investigation workflows using these tools, see the separate "Threat Intel Investigation" Claude Project.
+See individual tool READMEs for specific documentation.
 
 ## Development
 
-⚠️ **IMPORTANT:** When working on this project with Claude, always use **filesystem MCP tools** for file operations, not container tools. See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for details.
+Each MCP server follows the patterns documented in [MCP_SERVER_TEMPLATE.md](docs/MCP_SERVER_TEMPLATE.md). See individual tool READMEs and CLAUDE.md files for server-specific development guidance.
 
 This is a development workspace. All tools follow consistent patterns for containerization, HTTP transport, and deployment to maintain portability and ease of use.
