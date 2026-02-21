@@ -15,6 +15,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import Context, FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from .client import ShodanAsyncClient
 from .logging_config import setup_logging
@@ -53,6 +55,13 @@ async def shodan_lifespan(server: FastMCP) -> AsyncIterator[dict]:  # pylint: di
 # FastMCP instance — sole tool-registration mechanism for all transports
 # ---------------------------------------------------------------------------
 mcp = FastMCP("Shodan MCP Server", lifespan=shodan_lifespan)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request: Request) -> JSONResponse:
+    """Liveness probe for Docker and orchestrators."""
+    return JSONResponse({"status": "ok", "server": "shodan-mcp"})
+
 
 # ---------------------------------------------------------------------------
 # Transport kwargs — populated by configure() before mcp.run()
