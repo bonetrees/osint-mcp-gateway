@@ -11,17 +11,18 @@ services:
   #   restart: unless-stopped
 
   # Shodan MCP Server
-  # shodan:
-  #   build: ./tools/shodan
-  #   ports:
-  #     - "8002:8000"
-  #   environment:
-  #     - SHODAN_API_KEY=${SHODAN_API_KEY}
-  #     - LOG_LEVEL=INFO
-  #   restart: unless-stopped
+  shodan:
+    build: ./tools/shodan_mcp
+    ports:
+      - "9102:8000"
+    environment:
+      - SHODAN_API_KEY=${SHODAN_API_KEY}
+      - SHODAN_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
 
   # Future tools will follow the same pattern:
-  # - Unique external port (800X)
+  # - Unique external port (9XXX range)
   # - Standard internal port (8000)
   # - Environment variables for configuration
   # - Build from tools/[tool-name] directory
