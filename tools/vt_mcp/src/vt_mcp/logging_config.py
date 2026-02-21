@@ -32,8 +32,13 @@ def setup_logging(name: str = "vt-mcp") -> logging.Logger:
     logger = logging.getLogger(name)
     logger.setLevel(getattr(logging, level))
 
-    # Remove existing handlers to avoid duplicates
-    logger.handlers = []
+    # Remove existing handlers to avoid duplicates and close them properly
+    for existing_handler in list(logger.handlers):
+        logger.removeHandler(existing_handler)
+        existing_handler.close()
+
+    # Prevent log records from being propagated to ancestor loggers
+    logger.propagate = False
 
     # Create console handler with custom format
     handler = logging.StreamHandler()

@@ -115,10 +115,9 @@ def validate_ipv4(value: str) -> str:
     if len(parts) != 4:
         raise ValueError(f"Invalid IPv4 address: '{value}'")
     for part in parts:
-        try:
-            num = int(part)
-        except ValueError:
-            raise ValueError(f"Invalid IPv4 address: '{value}'") from None
+        if not part.isdigit():
+            raise ValueError(f"Invalid IPv4 address: '{value}'")
+        num = int(part)
         if not 0 <= num <= 255:
             raise ValueError(f"Invalid IPv4 address: '{value}'")
     return value
@@ -148,7 +147,7 @@ def validate_url(value: str) -> str:
         ValueError: If *value* is not a valid HTTP(S) URL.
     """
     value = value.strip()
-    if not _URL_RE.match(value):
+    if not _URL_RE.fullmatch(value):
         raise ValueError(f"Invalid URL: '{value}'. Must start with http:// or https://")
     return value
 

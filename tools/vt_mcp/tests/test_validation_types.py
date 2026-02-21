@@ -172,6 +172,10 @@ class TestIPv4Str:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("::1")
 
+    def test_whitespace_in_octets_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            self.adapter.validate_python("8.8. 8.8")
+
     def test_empty_string_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("")
@@ -210,6 +214,10 @@ class TestURLStr:
     def test_ftp_scheme_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self.adapter.validate_python("ftp://example.com")
+
+    def test_trailing_junk_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            self.adapter.validate_python("https://example.com evil")
 
     def test_empty_string_rejected(self) -> None:
         with pytest.raises(ValidationError):
