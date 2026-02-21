@@ -22,7 +22,7 @@ services:
     read_only: true
 
   # Future tools will follow the same pattern:
-  # - Unique external port (800X)
+  # - Unique external port (9XXX range)
   # - Standard internal port (8000)
   # - Environment variables for configuration
   # - Build from tools/[tool-name] directory

@@ -58,7 +58,7 @@ mcp = FastMCP("Shodan MCP Server", lifespan=shodan_lifespan)
 
 
 @mcp.custom_route("/health", methods=["GET"])
-async def health_check(request: Request) -> JSONResponse:
+async def health_check(_request: Request) -> JSONResponse:
     """Liveness probe for Docker and orchestrators."""
     return JSONResponse({"status": "ok", "server": "shodan-mcp"})
 
