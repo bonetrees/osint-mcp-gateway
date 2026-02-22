@@ -71,11 +71,11 @@ def get_client(ctx: Context) -> VirusTotalClient:
 run_kwargs: dict[str, str | int] = {}
 
 
-def configure(host: str = "0.0.0.0", port: int = 8000) -> None:
+def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Configure transport settings for ``mcp.run()``.
 
     Args:
-        host: Bind address (default: ``"0.0.0.0"``).
+        host: Bind address (default: ``"127.0.0.1"``).
         port: Listen port (default: ``8000``).
     """
     run_kwargs["host"] = host

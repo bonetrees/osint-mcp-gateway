@@ -4,8 +4,9 @@ Covers environment loading, async context lifecycle, all 6 API methods,
 and error translation from ``vt.APIError`` to ``VirusTotalAPIError``.
 
 All mocking is at the ``vt.Client`` level. Since ``@patch("vt_mcp.client.vt.Client")``
-replaces the class reference, we use ``AsyncMock()`` (without ``spec``) inside
-patched tests to avoid ``InvalidSpecError``.
+replaces the class reference with a mock, per-test we create ``AsyncMock()`` instances
+(without ``spec``) as return values so we don't reapply a spec on top of the patched
+class, which would be redundant and leads to ``InvalidSpecError``.
 """
 
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -212,7 +213,8 @@ class TestScanUrl:
 
         # scan_url_async should be called with just the URL, no extra kwargs
         call_args = mock_instance.scan_url_async.call_args
-        assert call_args == (("https://example.com",),)
+        assert call_args.args == ("https://example.com",)
+        assert call_args.kwargs == {}
 
 
 class TestSearch:
