@@ -14,6 +14,7 @@ from types import TracebackType
 import vt
 from decouple import config, UndefinedValueError
 
+from . import __version__
 from .logging_config import setup_logging
 
 logger = setup_logging("vt-mcp.client")
@@ -83,7 +84,9 @@ class VirusTotalClient:
         return cls(api_key)
 
     async def __aenter__(self) -> "VirusTotalClient":
-        self._vt_client = vt.Client(self._api_key, agent="virustotal-mcp/0.1.0")
+        self._vt_client = vt.Client(
+            self._api_key, agent=f"virustotal-mcp/{__version__}"
+        )
         logger.info("VirusTotal client created")
         return self
 

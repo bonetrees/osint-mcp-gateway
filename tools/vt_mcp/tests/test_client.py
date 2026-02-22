@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import vt
 
+import vt_mcp
 from vt_mcp.client import VirusTotalClient, VirusTotalAPIError
 
 
@@ -73,7 +74,9 @@ class TestLifecycle:
             assert client._vt_client is not None  # noqa: SLF001
             assert client.vt is mock_instance
 
-        mock_vt_cls.assert_called_once_with("test-key", agent="virustotal-mcp/0.1.0")
+        mock_vt_cls.assert_called_once_with(
+            "test-key", agent=f"virustotal-mcp/{vt_mcp.__version__}"
+        )
 
     @patch("vt_mcp.client.vt.Client")
     async def test_vt_client_none_after_exit(self, mock_vt_cls: MagicMock) -> None:
