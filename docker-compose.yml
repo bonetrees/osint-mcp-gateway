@@ -25,7 +25,7 @@ services:
   virustotal:
     build: ./tools/vt_mcp
     ports:
-      - "9103:8000"
+      - "127.0.0.1:9103:8000"
     environment:
       - VT_API_KEY=${VT_API_KEY}
       - VT_MCP_LOG_LEVEL=INFO

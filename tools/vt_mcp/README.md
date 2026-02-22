@@ -178,7 +178,7 @@ Or standalone without Compose:
 ```bash
 cd tools/vt_mcp
 docker build -t virustotal-mcp .
-docker run --rm -e VT_API_KEY=$VT_API_KEY -p 9103:8000 virustotal-mcp
+docker run --rm -e VT_API_KEY=$VT_API_KEY -p 127.0.0.1:9103:8000 virustotal-mcp
 ```
 
 ## Available Tools
@@ -314,4 +314,4 @@ poetry run pylint src/vt_mcp/ # Lint code
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
+MIT License - see [LICENSE](../../LICENSE) file for details.
