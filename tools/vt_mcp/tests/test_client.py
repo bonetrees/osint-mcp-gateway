@@ -257,8 +257,8 @@ class TestSearch:
         mock_instance = AsyncMock()
 
         async def mock_empty_iter():
-            return
-            yield  # noqa: unreachable — makes this an async generator
+            if False:
+                yield  # makes this an async generator
 
         mock_instance.iterator = MagicMock(return_value=mock_empty_iter())
         mock_vt_cls.return_value = mock_instance
@@ -350,10 +350,11 @@ class TestErrorTranslation:
         mock_instance = AsyncMock()
 
         async def mock_iterator_error():
+            if False:
+                yield  # makes this an async generator
             raise vt.APIError(
                 "ForbiddenError", "Premium feature requires enterprise key"
             )
-            yield  # noqa: unreachable — makes this an async generator
 
         mock_instance.iterator = MagicMock(return_value=mock_iterator_error())
         mock_vt_cls.return_value = mock_instance

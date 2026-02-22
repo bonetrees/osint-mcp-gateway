@@ -98,8 +98,8 @@ def sample_file_report() -> dict:
         "id": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
         "attributes": {
             "sha256": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
-            "sha1": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
-            "md5": "a1b2c3d4e5f6a1b2c3d4e5f6",
+            "sha1": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+            "md5": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
             "meaningful_name": "setup.exe",
             "type_description": "Win32 EXE",
             "size": 524288,
