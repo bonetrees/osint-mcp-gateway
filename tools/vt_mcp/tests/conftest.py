@@ -69,11 +69,16 @@ def mock_vt_object() -> MagicMock:
             "tags": ["peexe", "overlay"],
             "popular_threat_classification": {
                 "suggested_threat_label": "trojan.generickd",
+                "popular_threat_category": [
+                    {"value": "Trojan", "count": 18},
+                ],
                 "popular_threat_name": [
                     {"value": "trojan", "count": 20},
                     {"value": "generickd", "count": 15},
                 ],
             },
+            "last_submission_date": 1700000000,
+            "names": ["empty_file.txt", "blank.txt"],
         },
     }
     return obj
@@ -127,11 +132,16 @@ def sample_file_report() -> dict:
             "tags": ["peexe", "signed", "overlay"],
             "popular_threat_classification": {
                 "suggested_threat_label": "trojan.agent",
+                "popular_threat_category": [
+                    {"value": "Trojan", "count": 35},
+                ],
                 "popular_threat_name": [
                     {"value": "trojan", "count": 40},
                     {"value": "agent", "count": 25},
                 ],
             },
+            "last_submission_date": 1700000000,
+            "names": ["setup.exe", "installer.exe", "setup.exe"],
         },
     }
 
@@ -167,6 +177,7 @@ def sample_url_report() -> dict:
             },
             "reputation": 0,
             "times_submitted": 100,
+            "first_submission_date": 1600000000,
         },
     }
 
@@ -180,6 +191,7 @@ def sample_domain_report() -> dict:
         "attributes": {
             "registrar": "Example Registrar, Inc.",
             "creation_date": 1156286400,
+            "last_update_date": 1690000000,
             "last_analysis_date": 1700000000,
             "last_analysis_stats": {
                 "malicious": 0,
@@ -223,6 +235,7 @@ def sample_ip_report() -> dict:
             "as_owner": "GOOGLE",
             "asn": 15169,
             "country": "US",
+            "continent": "NA",
             "network": "8.8.8.0/24",
             "last_analysis_date": 1700000000,
             "last_analysis_stats": {
@@ -269,3 +282,53 @@ def sample_scan_result() -> dict:
             },
         },
     }
+
+
+@pytest.fixture()
+def sample_search_results() -> list[dict]:
+    """List of 2 dicts for search curator tests — one file, one URL."""
+    return [
+        {
+            "type": "file",
+            "id": "abc123def456abc123def456abc123def456abc123def456abc123def456abc123de",
+            "attributes": {
+                "sha256": "abc123def456abc123def456abc123def456abc123def456abc123def456abc123de",
+                "type_description": "Win32 EXE",
+                "size": 102400,
+                "reputation": -50,
+                "last_analysis_stats": {
+                    "malicious": 30,
+                    "suspicious": 1,
+                    "undetected": 20,
+                    "harmless": 0,
+                    "timeout": 0,
+                },
+                "last_analysis_results": {
+                    "EngineA": {
+                        "engine_name": "EngineA",
+                        "category": "malicious",
+                        "result": "Trojan.Gen",
+                    },
+                },
+                "popular_threat_classification": {
+                    "suggested_threat_label": "trojan.gen",
+                },
+            },
+        },
+        {
+            "type": "url",
+            "id": "aHR0cHM6Ly9iYWQuc2l0ZQ",
+            "attributes": {
+                "url": "https://bad.site",
+                "reputation": -10,
+                "last_analysis_stats": {
+                    "malicious": 5,
+                    "suspicious": 0,
+                    "undetected": 60,
+                    "harmless": 5,
+                    "timeout": 0,
+                },
+                "last_analysis_results": {},
+            },
+        },
+    ]
