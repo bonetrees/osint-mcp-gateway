@@ -151,7 +151,7 @@ export VT_API_KEY=your_key_here
 # Start the server
 docker compose up virustotal -d
 
-# Verify it's running
+# Verify it's running (returns {"status":"ok","server":"virustotal-mcp"})
 curl http://localhost:9103/health
 ```
 

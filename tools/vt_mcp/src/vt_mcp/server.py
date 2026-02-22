@@ -9,6 +9,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import Context, FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from .client import VirusTotalClient
 from .logging_config import setup_logging
@@ -44,6 +46,12 @@ async def vt_lifespan(
 
 
 mcp = FastMCP("VirusTotal", lifespan=vt_lifespan)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(_request: Request) -> JSONResponse:
+    """Liveness probe for Docker and orchestrators."""
+    return JSONResponse({"status": "ok", "server": "virustotal-mcp"})
 
 
 def get_client(ctx: Context) -> VirusTotalClient:

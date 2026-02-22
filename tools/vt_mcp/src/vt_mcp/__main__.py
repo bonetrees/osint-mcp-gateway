@@ -13,10 +13,11 @@ import sys
 
 from dotenv import load_dotenv
 
-# Load .env BEFORE importing server/tools so VT_API_KEY is available
-# at lifespan time.  override=True ensures .env values win over stale
-# or empty shell env vars.  In Docker there is no .env file (only src/
-# is copied), so this is a no-op and container env vars are used as-is.
+# Load .env via python-dotenv BEFORE importing server/tools so VT_API_KEY
+# is available at lifespan time.  override=True ensures .env values win
+# over stale or empty shell env vars.  In Docker there is no .env file
+# (only src/ is copied), so this is a no-op and container env vars are
+# used as-is.
 load_dotenv(override=True)
 
 # pylint: disable=wrong-import-position
