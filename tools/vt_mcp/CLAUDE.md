@@ -2,6 +2,13 @@
 
 MCP server providing Claude with VirusTotal threat intelligence for file/URL/domain/IP lookups, URL scanning, and VT Intelligence search. Supports streamable HTTP (recommended), SSE (legacy), and stdio (local dev) transports.
 
+## Phase Status
+
+- **Phase 1** (Scaffold + Foundation): Complete — merged to main
+- **Phase 2** (Client + Server Core): Complete — PR #18
+- **Phase 3** (Tools + Curators): Not started
+- **Phase 4** (Packaging + Deployment): Not started
+
 ## Commands
 
 - `poetry install` — install dependencies
@@ -36,7 +43,7 @@ src/vt_mcp/
 
 ## Key Patterns
 
-- **vt-py SDK, not httpx**: `client.py` wraps the official `vt-py` SDK (`vt.Client`), which is async-native and uses aiohttp internally. httpx is NOT a dependency. All API calls use `vt.Client.*_async()` methods. Objects come back as `vt.Object` and are converted to plain dicts via `.to_dict()` before leaving the client layer.
+- **vt-py SDK, not httpx**: `client.py` wraps the official `vt-py` SDK (`vt.Client`), which is async-native and uses aiohttp internally. httpx is NOT a dependency. All API calls use `vt.Client.*_async()` methods. Objects come back as `vt.Object` and are converted to plain dicts via `.to_dict()` before leaving the client layer. The `vt.Client` agent string derives from `vt_mcp.__version__` (not hardcoded).
 - **Single registration path**: All tools are `@mcp.tool()` decorated async functions on the shared `FastMCP` instance in `server.py`. New tools: add a module in `tools/`, decorate with `@mcp.tool()`, import in `tools/__init__.py`.
 - **Pydantic Annotated types for validation**: Tool params use `Annotated[FileHashStr, Field(...)]` etc. from `validation_types.py`. FastMCP validates inputs via Pydantic *before* the tool function executes — no manual validation needed. Individual `Annotated` params (not `BaseModel`) keep MCP schemas flat.
 - **Lifespan-managed client**: `vt_lifespan()` creates a `VirusTotalClient.from_environment()` on startup, enters its async context (which constructs `vt.Client`), and yields it. Tool functions get the client via `get_client(ctx)`, which extracts it from `ctx.request_context.lifespan_context["client"]`. All private-attribute access is isolated in `get_client()` with validation.
@@ -80,7 +87,7 @@ Four layers — all must pass before a phase is complete:
 
 1. **`test_validation_types.py`** — Pydantic `TypeAdapter` tests for all 6 Annotated types
 2. **`test_curators.py`** — Pure function tests for `_curate_*()` and `_curation_helpers`
-3. **`test_client.py`** — Mock `vt.Client` methods via `unittest.mock.AsyncMock(spec=vt.Client)` (NOT httpx.MockTransport)
+3. **`test_client.py`** — Mock `vt.Client` via `@patch("vt_mcp.client.vt.Client")` with `AsyncMock()` return values. Do NOT use `AsyncMock(spec=vt.Client)` inside patched tests — the class reference is already replaced, and reapplying a spec causes `InvalidSpecError`. Use `MagicMock(return_value=async_gen())` for `iterator()` since it's synchronous returning an async iterable.
 4. **`test_tools.py`** — Integration via `fastmcp.Client(mcp)` with `get_client` patched in all tool modules (dynamic discovery via `pkgutil.iter_modules()`)
 
 ## Environment
@@ -100,3 +107,5 @@ Four layers — all must pass before a phase is complete:
 - `vt_search` uses `vt.Client.iterator()` for VT Intelligence — this is a premium/enterprise feature. Free API keys will get an API error.
 - `vt-py` uses aiohttp internally. If aiohttp causes event loop issues during testing, ensure `pytest-asyncio` is configured with `asyncio_mode = "auto"` in `pyproject.toml`.
 - `get_client()` accesses `ctx.request_context.lifespan_context["client"]` — swap for a public accessor when FastMCP provides one.
+- `configure()` defaults to `host="127.0.0.1"` for security. Docker/containerized deployments should pass `--host 0.0.0.0` explicitly via `__main__.py`.
+- Free VT API tier: 4 requests/minute, 500 requests/day, 15.5K requests/month.
