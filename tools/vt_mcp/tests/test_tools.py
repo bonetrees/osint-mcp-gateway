@@ -148,8 +148,17 @@ async def tool_client():
     for p in patches:
         p.start()
     try:
-        async with Client(mcp) as client:
-            yield client, mock_client
+        # The lifespan reads VT_API_KEY from os.environ and constructs a
+        # real vt.Client; provide a dummy key and mock vt.Client so the
+        # lifespan succeeds (tools use the mocked get_client, not this).
+        with (
+            patch.dict("os.environ", {"VT_API_KEY": "test-key-for-fixture"}),
+            patch("vt_mcp.client.vt.Client") as mock_vt_cls,
+        ):
+            mock_vt_instance = AsyncMock()
+            mock_vt_cls.return_value = mock_vt_instance
+            async with Client(mcp) as client:
+                yield client, mock_client
     finally:
         for p in patches:
             p.stop()

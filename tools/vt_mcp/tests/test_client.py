@@ -26,33 +26,24 @@ from vt_mcp.client import VirusTotalClient, VirusTotalAPIError
 class TestFromEnvironment:
     """Tests for VirusTotalClient.from_environment()."""
 
-    @patch("vt_mcp.client.config")
-    def test_valid_key_creates_client(self, mock_config: MagicMock) -> None:
-        mock_config.return_value = "test-api-key-123"
+    @patch.dict("os.environ", {"VT_API_KEY": "test-api-key-123"})
+    def test_valid_key_creates_client(self) -> None:
         client = VirusTotalClient.from_environment()
         assert isinstance(client, VirusTotalClient)
-        mock_config.assert_called_once_with("VT_API_KEY")
 
-    @patch("vt_mcp.client.config")
-    def test_missing_key_raises_runtime_error(self, mock_config: MagicMock) -> None:
-        from decouple import UndefinedValueError
-
-        mock_config.side_effect = UndefinedValueError("VT_API_KEY not found")
-        with pytest.raises(RuntimeError, match="VT_API_KEY.*not set"):
+    @patch.dict("os.environ", {}, clear=True)
+    def test_missing_key_raises_runtime_error(self) -> None:
+        with pytest.raises(RuntimeError, match="VT_API_KEY.*not set or empty"):
             VirusTotalClient.from_environment()
 
-    @patch("vt_mcp.client.config")
-    def test_empty_key_raises_runtime_error(self, mock_config: MagicMock) -> None:
-        mock_config.return_value = ""
-        with pytest.raises(RuntimeError, match="VT_API_KEY.*empty"):
+    @patch.dict("os.environ", {"VT_API_KEY": ""})
+    def test_empty_key_raises_runtime_error(self) -> None:
+        with pytest.raises(RuntimeError, match="VT_API_KEY.*not set or empty"):
             VirusTotalClient.from_environment()
 
-    @patch("vt_mcp.client.config")
-    def test_whitespace_only_key_raises_runtime_error(
-        self, mock_config: MagicMock
-    ) -> None:
-        mock_config.return_value = "   "
-        with pytest.raises(RuntimeError, match="VT_API_KEY.*empty"):
+    @patch.dict("os.environ", {"VT_API_KEY": "   "})
+    def test_whitespace_only_key_raises_runtime_error(self) -> None:
+        with pytest.raises(RuntimeError, match="VT_API_KEY.*not set or empty"):
             VirusTotalClient.from_environment()
 
 

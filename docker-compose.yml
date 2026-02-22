@@ -21,6 +21,17 @@ services:
     restart: unless-stopped
     read_only: true
 
+  # VirusTotal MCP Server
+  virustotal:
+    build: ./tools/vt_mcp
+    ports:
+      - "127.0.0.1:9103:8000"
+    environment:
+      - VT_API_KEY=${VT_API_KEY}
+      - VT_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
+
   # Future tools will follow the same pattern:
   # - Unique external port (9XXX range)
   # - Standard internal port (8000)
