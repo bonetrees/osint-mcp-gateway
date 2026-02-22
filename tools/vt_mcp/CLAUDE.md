@@ -47,7 +47,7 @@ src/vt_mcp/
 - **Single registration path**: All tools are `@mcp.tool()` decorated async functions on the shared `FastMCP` instance in `server.py`. New tools: add a module in `tools/`, decorate with `@mcp.tool()`, import in `tools/__init__.py`.
 - **Pydantic Annotated types for validation**: Tool params use `Annotated[FileHashStr, Field(...)]` etc. from `validation_types.py`. FastMCP validates inputs via Pydantic *before* the tool function executes — no manual validation needed. Individual `Annotated` params (not `BaseModel`) keep MCP schemas flat.
 - **Lifespan-managed client**: `vt_lifespan()` creates a `VirusTotalClient.from_environment()` on startup, enters its async context (which constructs `vt.Client`), and yields it. Tool functions get the client via `get_client(ctx)`, which extracts it from `ctx.request_context.lifespan_context["client"]`. All private-attribute access is isolated in `get_client()` with validation.
-- **Fail-fast key validation**: Unlike Shodan (deferred), the VT server fails at startup if `VT_API_KEY` is missing. `vt.Client` requires a non-empty key at construction — no point deferring since it would just fail in the lifespan anyway. Containers surface the error immediately in logs.
+- **Fail-fast key validation**: Unlike Shodan (deferred), the VT server fails at startup if `VT_API_KEY` is missing or empty. `client.py` reads `os.environ.get("VT_API_KEY")` directly — `__main__.py` pre-loads `.env` via `load_dotenv(override=True)` so the key is in `os.environ` before the lifespan runs. Containers surface the error immediately in logs.
 - **Shared curation helpers**: `tools/_curation_helpers.py` contains `extract_detection_stats()`, `extract_top_detections()`, and `format_timestamp()` — used by all report tools. This is a private module, NOT a tool, NOT imported in `tools/__init__.py`.
 - **Aggressive response curation**: VT responses are 50KB+ (70+ vendor verdicts). Every `_curate_*()` function extracts only what an LLM needs: detection counts, top 10 malicious/suspicious detections, threat labels, key metadata. Target <2-3KB curated responses.
 - **Unified transports**: All three transports (streamable-http, sse, stdio) use the same FastMCP instance. No branching.
@@ -99,7 +99,7 @@ Four layers — all must pass before a phase is complete:
 
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, ToolError, serialization)
 - `vt-py` (>=0.18.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
-- `python-decouple` (>=3.8, <4.0) — env var management
+- `python-dotenv` (>=1.0.0, <2.0.0) — `.env` file loading (`load_dotenv(override=True)` in `__main__.py`)
 
 ## Known Considerations
 

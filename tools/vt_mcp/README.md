@@ -299,7 +299,7 @@ src/vt_mcp/
 ### Dependencies
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, serialization)
 - `vt-py` (>=0.18.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
-- `python-decouple` (>=3.8, <4.0) — Environment variable management
+- `python-dotenv` (>=1.0.0, <2.0.0) — `.env` file loading
 
 ### Python Version
 Requires Python 3.13.x (>=3.13, <3.14)
