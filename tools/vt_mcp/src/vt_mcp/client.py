@@ -9,10 +9,10 @@ Error chain: ``vt.APIError`` -> ``VirusTotalAPIError`` (client)
 -> ``ToolError`` (tool layer) -> ``is_error=True`` MCP response.
 """
 
+import os
 from types import TracebackType
 
 import vt
-from decouple import config, UndefinedValueError
 
 from . import __version__
 from .logging_config import setup_logging
@@ -65,18 +65,11 @@ class VirusTotalClient:
         Raises:
             RuntimeError: If ``VT_API_KEY`` is not set or is empty.
         """
-        try:
-            api_key = config("VT_API_KEY")
-        except UndefinedValueError as exc:
-            raise RuntimeError(
-                "VT_API_KEY environment variable not set. "
-                "Get your key from https://www.virustotal.com/gui/my-apikey "
-                "and add it to .env"
-            ) from exc
+        api_key = os.environ.get("VT_API_KEY", "").strip()
 
-        if not api_key or not api_key.strip():
+        if not api_key:
             raise RuntimeError(
-                "VT_API_KEY environment variable is empty. "
+                "VT_API_KEY environment variable not set or empty. "
                 "Get your key from https://www.virustotal.com/gui/my-apikey "
                 "and add it to .env"
             )

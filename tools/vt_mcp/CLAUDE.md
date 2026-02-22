@@ -7,7 +7,7 @@ MCP server providing Claude with VirusTotal threat intelligence for file/URL/dom
 - **Phase 1** (Scaffold + Foundation): Complete — merged to main
 - **Phase 2** (Client + Server Core): Complete — merged to main
 - **Phase 3** (Tools + Curators): Complete — PR #19
-- **Phase 4** (Packaging + Deployment): Not started
+- **Phase 4** (Packaging + Deployment): Complete — PR #XX
 
 ## Commands
 
