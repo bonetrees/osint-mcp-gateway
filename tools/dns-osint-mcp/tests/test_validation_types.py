@@ -96,6 +96,8 @@ class TestIPv4Str:
             "a.b.c.d",  # non-numeric
             "2001:db8::1",  # IPv6
             "",  # empty
+            "010.0.0.1",  # leading zeros (octal ambiguity)
+            "192.168.001.1",  # leading zeros
         ],
     )
     def test_invalid(self, value):

@@ -10,6 +10,13 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
+# Boundary constants
+_WORKERS_MIN = 1
+_WORKERS_MAX = 50
+_TEST_COUNT_MIN = 1
+_TEST_COUNT_MAX = 10
+_LIST_MAX_SIZE = 500
+
 
 def validate_domain(value: str) -> str:
     """Permissive domain validation for DNS tools.
@@ -39,12 +46,14 @@ def validate_domain(value: str) -> str:
 
 
 def validate_ipv4(value: str) -> str:
-    """Validate IPv4 address format (4 octets, each 0-255)."""
+    """Validate IPv4 address format (4 octets, each 0-255, no leading zeros)."""
     value = value.strip()
     parts = value.split(".")
     if len(parts) != 4:
         raise ValueError(f"Invalid IPv4 address: '{value}'")
     for part in parts:
+        if len(part) > 1 and part[0] == "0":
+            raise ValueError(f"Invalid IPv4 address (leading zeros): '{value}'")
         try:
             num = int(part)
         except ValueError as exc:
@@ -77,28 +86,32 @@ def validate_resolver_type(value: str) -> str:
 
 
 def clamp_max_workers(value: int) -> int:
-    """Clamp max_workers to [1, 50]."""
-    return max(1, min(50, value))
+    """Clamp max_workers to [_WORKERS_MIN, _WORKERS_MAX]."""
+    return max(_WORKERS_MIN, min(_WORKERS_MAX, value))
 
 
 def clamp_test_count(value: int) -> int:
-    """Clamp test_count to [1, 10]."""
-    return max(1, min(10, value))
+    """Clamp test_count to [_TEST_COUNT_MIN, _TEST_COUNT_MAX]."""
+    return max(_TEST_COUNT_MIN, min(_TEST_COUNT_MAX, value))
 
 
 def validate_domain_list(value: list[str]) -> list[str]:
     """Validate and cap bulk domain lists. Individual domains are NOT validated
     here — per-item validation happens in the tool body to allow partial success."""
-    if len(value) > 500:
-        raise ValueError(f"Too many domains: {len(value)}. Maximum 500 per request.")
+    if len(value) > _LIST_MAX_SIZE:
+        raise ValueError(
+            f"Too many domains: {len(value)}. Maximum {_LIST_MAX_SIZE} per request."
+        )
     return value
 
 
 def validate_ip_list(value: list[str]) -> list[str]:
     """Validate and cap bulk IP lists. Individual IPs are NOT validated
     here — per-item validation happens in the tool body to allow partial success."""
-    if len(value) > 500:
-        raise ValueError(f"Too many IPs: {len(value)}. Maximum 500 per request.")
+    if len(value) > _LIST_MAX_SIZE:
+        raise ValueError(
+            f"Too many IPs: {len(value)}. Maximum {_LIST_MAX_SIZE} per request."
+        )
     return value
 
 
