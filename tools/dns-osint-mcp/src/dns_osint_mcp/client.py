@@ -79,7 +79,20 @@ class DNSClient:
     @classmethod
     def from_environment(cls) -> "DNSClient":
         """Create a DNSClient configured from environment variables."""
-        rate_limit = int(os.environ.get("DNS_MCP_RATE_LIMIT", "30"))
+        default_rate_limit = 30
+        env_value = os.environ.get("DNS_MCP_RATE_LIMIT")
+        if env_value is None:
+            rate_limit = default_rate_limit
+        else:
+            try:
+                rate_limit = int(env_value)
+            except ValueError:
+                logger.warning(
+                    "Invalid DNS_MCP_RATE_LIMIT value %r; using default %s",
+                    env_value,
+                    default_rate_limit,
+                )
+                rate_limit = default_rate_limit
         logger.info("DNS client configured (rate_limit=%s req/s)", rate_limit)
         return cls(rate_limit=rate_limit)
 
@@ -113,8 +126,10 @@ class DNSClient:
         """Format a pycares DNS record object to string.
 
         CRITICAL: pycares attribute names differ from DNS RFC field names.
-        See CLAUDE.md Known Issues for the full mapping. Do not add
-        record formatting logic elsewhere.
+        Key mappings: MX uses priority/host (not preference/exchange),
+        SOA uses nsname/hostmaster/expires/minttl, CAA uses critical/property/value,
+        NS uses host (not name), TXT text may be bytes.
+        Do not add record formatting logic elsewhere.
         """
         rt = record_type.upper()
         if rt == "MX":

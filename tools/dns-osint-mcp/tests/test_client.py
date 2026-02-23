@@ -162,6 +162,11 @@ class TestFromEnvironment:
             client = DNSClient.from_environment()
             assert client._rate_limiter.rate_limit == 60
 
+    def test_invalid_rate_limit_falls_back_to_default(self):
+        with patch.dict(os.environ, {"DNS_MCP_RATE_LIMIT": "not_a_number"}):
+            client = DNSClient.from_environment()
+            assert client._rate_limiter.rate_limit == 30
+
 
 # ---------------------------------------------------------------------------
 # DNSClient async context manager
