@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(poetry install)",
+      "Bash(poetry run python -m dns_osint_mcp*)",
+      "Bash(poetry run black*)",
+      "Bash(poetry run pylint*)",
+      "Bash(poetry run pytest*)",
+      "Bash(cat *)",
+      "Bash(ls *)",
+      "Bash(find *)"
+    ]
+  }
+}
