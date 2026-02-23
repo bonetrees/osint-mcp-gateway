@@ -49,6 +49,7 @@ class TestDomainStr:
             "example..com",  # empty label (double dot)
             "example\n.com",  # embedded newline
             "example\r.com",  # embedded carriage return
+            "example.com..",  # multiple trailing dots
         ],
     )
     def test_invalid(self, value):

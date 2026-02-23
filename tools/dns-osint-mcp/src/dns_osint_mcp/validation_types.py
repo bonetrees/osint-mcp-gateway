@@ -21,11 +21,11 @@ _LIST_MAX_SIZE = 500
 def validate_domain(value: str) -> str:
     """Permissive domain validation for DNS tools.
 
-    Strips trailing dots (FQDN notation), lowercases, rejects obviously invalid
-    input. Does NOT enforce full RFC 1035 — DNS tools should accept what real
-    resolvers accept, including edge cases like numeric TLDs and long labels.
+    Strips a single trailing dot (FQDN notation), lowercases, rejects obviously
+    invalid input. Does NOT enforce full RFC 1035 — DNS tools should accept what
+    real resolvers accept, including edge cases like numeric TLDs.
     """
-    value = value.strip().lower().rstrip(".")
+    value = value.strip().lower().removesuffix(".")
     if not value:
         raise ValueError("Domain cannot be empty")
     if any(c.isspace() for c in value):
