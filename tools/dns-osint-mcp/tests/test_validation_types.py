@@ -47,6 +47,8 @@ class TestDomainStr:
             "-example.com",  # leading hyphen
             "example-.com",  # trailing hyphen
             "example..com",  # empty label (double dot)
+            "example\n.com",  # embedded newline
+            "example\r.com",  # embedded carriage return
         ],
     )
     def test_invalid(self, value):
@@ -98,6 +100,8 @@ class TestIPv4Str:
             "",  # empty
             "010.0.0.1",  # leading zeros (octal ambiguity)
             "192.168.001.1",  # leading zeros
+            "1.2.3. 4",  # embedded whitespace in octet
+            "1.2.3.+4",  # sign character in octet
         ],
     )
     def test_invalid(self, value):

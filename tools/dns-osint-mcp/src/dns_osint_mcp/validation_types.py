@@ -28,7 +28,7 @@ def validate_domain(value: str) -> str:
     value = value.strip().lower().rstrip(".")
     if not value:
         raise ValueError("Domain cannot be empty")
-    if " " in value or "\t" in value:
+    if any(c.isspace() for c in value):
         raise ValueError(f"Domain contains whitespace: '{value}'")
     if ".." in value:
         raise ValueError(f"Domain contains empty label: '{value}'")
@@ -52,12 +52,11 @@ def validate_ipv4(value: str) -> str:
     if len(parts) != 4:
         raise ValueError(f"Invalid IPv4 address: '{value}'")
     for part in parts:
+        if not part or not part.isascii() or not part.isdigit():
+            raise ValueError(f"Invalid IPv4 address: '{value}'")
         if len(part) > 1 and part[0] == "0":
             raise ValueError(f"Invalid IPv4 address (leading zeros): '{value}'")
-        try:
-            num = int(part)
-        except ValueError as exc:
-            raise ValueError(f"Invalid IPv4 address: '{value}'") from exc
+        num = int(part)
         if not 0 <= num <= 255:
             raise ValueError(f"Invalid IPv4 address: '{value}'")
     return value
