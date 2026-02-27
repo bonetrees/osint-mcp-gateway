@@ -10,7 +10,7 @@ from pydantic import Field
 
 from ..client import DNSClient, DNSQueryError
 from ..server import get_client, mcp
-from ..validation_types import DomainStr, ResolverTypeStr
+from ..validation_types import DomainStr, IPv4Str, ResolverTypeStr
 from ._curation_helpers import derive_resolver_id
 
 _ALL_RECORD_TYPES: list[str] = [
@@ -61,7 +61,7 @@ async def dns_query_all(  # pylint: disable=too-many-locals
         Field(description="Domain name to query (e.g. example.com)."),
     ],
     nameserver: Annotated[
-        str | None,
+        IPv4Str | None,
         Field(description="Custom nameserver IP. Overrides resolver_type if set."),
     ] = None,
     resolver_type: Annotated[
@@ -101,16 +101,16 @@ async def dns_query_all(  # pylint: disable=too-many-locals
             except DNSQueryError as exc:
                 return record_type, None, exc.error_type
 
-    start = time.time()
+    start = time.perf_counter()
     tasks = [query_one_type(rt) for rt in _ALL_RECORD_TYPES]
     results = await asyncio.gather(*tasks, return_exceptions=True)
-    total_query_time = time.time() - start
+    total_query_time = time.perf_counter() - start
 
     records: dict[str, list[str]] = {}
     failed_types: list[str] = []
 
     for result in results:
-        if isinstance(result, BaseException):
+        if isinstance(result, Exception):
             raise ToolError(f"Unexpected error during query: {result}") from result
         record_type, recs, error_type = result
         if error_type is not None:

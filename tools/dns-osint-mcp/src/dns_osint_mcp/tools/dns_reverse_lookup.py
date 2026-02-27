@@ -42,7 +42,7 @@ async def dns_reverse_lookup(
         Field(description="IPv4 address to reverse-lookup (e.g. 8.8.8.8)."),
     ],
     nameserver: Annotated[
-        str | None,
+        IPv4Str | None,
         Field(description="Custom nameserver IP. Overrides resolver_type if set."),
     ] = None,
     resolver_type: Annotated[
@@ -68,7 +68,7 @@ async def dns_reverse_lookup(
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)
-    start = time.time()
+    start = time.perf_counter()
     try:
         reverse_domain, hostnames = await client.reverse_lookup(
             ip, nameserver, resolver_type, timeout
@@ -77,7 +77,7 @@ async def dns_reverse_lookup(
         raise ToolError(
             f"Reverse lookup failed [{exc.error_type}]: {exc.message}"
         ) from exc
-    query_time = time.time() - start
+    query_time = time.perf_counter() - start
     return _curate_reverse_result(
         ip, reverse_domain, hostnames, query_time, resolver_id
     )

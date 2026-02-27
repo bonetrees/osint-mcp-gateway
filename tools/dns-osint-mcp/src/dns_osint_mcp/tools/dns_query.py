@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ..client import DNSQueryError
 from ..server import get_client, mcp
-from ..validation_types import DomainStr, RecordTypeStr, ResolverTypeStr
+from ..validation_types import DomainStr, IPv4Str, RecordTypeStr, ResolverTypeStr
 from ._curation_helpers import derive_resolver_id
 
 
@@ -48,7 +48,7 @@ async def dns_query(  # pylint: disable=too-many-arguments,too-many-positional-a
         ),
     ] = "A",
     nameserver: Annotated[
-        str | None,
+        IPv4Str | None,
         Field(description="Custom nameserver IP. Overrides resolver_type if set."),
     ] = None,
     resolver_type: Annotated[
@@ -74,12 +74,12 @@ async def dns_query(  # pylint: disable=too-many-arguments,too-many-positional-a
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)
-    start = time.time()
+    start = time.perf_counter()
     try:
         records = await client.query(
             domain, record_type, nameserver, resolver_type, timeout
         )
     except DNSQueryError as exc:
         raise ToolError(f"DNS query failed [{exc.error_type}]: {exc.message}") from exc
-    query_time = time.time() - start
+    query_time = time.perf_counter() - start
     return _curate_query_result(domain, record_type, records, query_time, resolver_id)
