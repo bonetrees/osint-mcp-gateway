@@ -111,7 +111,9 @@ async def dns_query_all(  # pylint: disable=too-many-locals
     failed_types: list[str] = []
 
     for result in results:
-        if isinstance(result, Exception):
+        if isinstance(result, BaseException):
+            if isinstance(result, (asyncio.CancelledError, KeyboardInterrupt)):
+                raise result
             raise ToolError(f"Unexpected error during query: {result}") from result
         record_type, recs, error_type = result
         if error_type is not None:
