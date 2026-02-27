@@ -26,8 +26,5 @@ black = "^25.1"
 pylint = "^3.3"
 pytest-asyncio = "^1.0"
 
-[tool.pylint."messages_control"]
-disable = ["duplicate-code"]
-
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """DNS reverse lookup tool — IP to hostnames via PTR records."""
 
 import time

@@ -137,6 +137,15 @@ class TestDeriveResolverId:
     def test_named_type_cloudflare(self):
         assert derive_resolver_id(None, "cloudflare") == "cloudflare"
 
+    def test_named_type_quad9(self):
+        assert derive_resolver_id(None, "quad9") == "quad9"
+
+    def test_named_type_opendns(self):
+        assert derive_resolver_id(None, "opendns") == "opendns"
+
+    def test_named_type_public(self):
+        assert derive_resolver_id(None, "public") == "public"
+
     def test_system_fallback(self):
         assert derive_resolver_id(None, "system") == "system"
 

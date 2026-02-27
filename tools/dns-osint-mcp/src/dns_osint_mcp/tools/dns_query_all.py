@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """DNS query-all tool — query all record types for a domain concurrently."""
 
 import asyncio
@@ -8,7 +9,7 @@ from fastmcp import Context
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from ..client import DNSClient, DNSQueryError
+from ..client import DNSQueryError
 from ..server import get_client, mcp
 from ..validation_types import DomainStr, IPv4Str, ResolverTypeStr
 from ._curation_helpers import derive_resolver_id
@@ -85,7 +86,7 @@ async def dns_query_all(  # pylint: disable=too-many-locals
         - Enumerate all DNS records for security assessment
         - Discover mail, nameserver, and certificate authority config
     """
-    client: DNSClient = get_client(ctx)
+    client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)
     semaphore = asyncio.Semaphore(3)
 

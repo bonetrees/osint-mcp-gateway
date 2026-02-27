@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """DNS query tool — single domain, single record type."""
 
 import time
