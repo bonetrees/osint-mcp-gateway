@@ -147,6 +147,12 @@ docker run --rm -p 127.0.0.1:8001:8001 dns-osint-mcp
 
 The server runs on `http://localhost:8001/mcp` (streamable-http transport).
 
+Verify it's running:
+```bash
+curl http://localhost:8001/health
+# {"status":"ok","server":"dns-osint-mcp"}
+```
+
 To connect Claude Desktop, add to your `claude_desktop_config.json`:
 
 ```json

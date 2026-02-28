@@ -8,6 +8,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from .client import DNSClient
 from .logging_config import setup_logging
@@ -26,6 +28,13 @@ async def dns_lifespan(_server: FastMCP) -> AsyncIterator[dict]:
 
 
 mcp = FastMCP("DNS OSINT Server", lifespan=dns_lifespan)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(_request: Request) -> JSONResponse:
+    """Liveness probe for Docker and orchestrators."""
+    return JSONResponse({"status": "ok", "server": "dns-osint-mcp"})
+
 
 # Transport configuration — mutable via configure()
 _transport_config: dict[str, object] = {"host": "127.0.0.1", "port": 8001}
