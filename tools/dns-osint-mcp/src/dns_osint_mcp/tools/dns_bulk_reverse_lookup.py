@@ -26,7 +26,11 @@ def _curate_bulk_reverse_result(
     results: list[dict],
     total_query_time: float,
 ) -> dict:
-    """Shape dns_bulk_reverse_lookup response for LLM consumption."""
+    """Shape dns_bulk_reverse_lookup response for LLM consumption.
+
+    average_query_time_seconds reflects successful queries only —
+    failed query times (dominated by timeouts) are excluded.
+    """
     successful = sum(1 for r in results if "error" not in r)
     failed = len(results) - successful
     query_times = [r["query_time_seconds"] for r in results if "error" not in r]

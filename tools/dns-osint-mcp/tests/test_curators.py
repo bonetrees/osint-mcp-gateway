@@ -19,7 +19,11 @@ from dns_osint_mcp.tools.dns_query_all import (
     _curate_query_all_result,
 )
 from dns_osint_mcp.tools.dns_reverse_lookup import _curate_reverse_result
-from dns_osint_mcp.tools.dns_wildcard_check import _curate_wildcard_result
+from dns_osint_mcp.tools.dns_wildcard_check import (
+    _SILENT_ERROR_TYPES as _WILDCARD_SILENT_ERROR_TYPES,
+    _WILDCARD_QUERY_TYPES,
+    _curate_wildcard_result,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -749,3 +753,31 @@ class TestCurateWildcardResult:
             "example.com", 3, wildcard_by_type, False, 0.12345, "system"
         )
         assert result["total_query_time_seconds"] == 0.123
+
+
+# ---------------------------------------------------------------------------
+# _WILDCARD_QUERY_TYPES and _SILENT_ERROR_TYPES constants (from dns_wildcard_check.py)
+# ---------------------------------------------------------------------------
+
+
+class TestWildcardConstants:
+    def test_query_types_a_and_cname(self):
+        assert _WILDCARD_QUERY_TYPES == ["A", "CNAME"]
+
+    def test_nxdomain_is_silent(self):
+        assert "NXDOMAIN" in _WILDCARD_SILENT_ERROR_TYPES
+
+    def test_nodata_is_silent(self):
+        assert "NODATA" in _WILDCARD_SILENT_ERROR_TYPES
+
+    def test_timeout_not_silent(self):
+        assert "TIMEOUT" not in _WILDCARD_SILENT_ERROR_TYPES
+
+    def test_servfail_not_silent(self):
+        assert "SERVFAIL" not in _WILDCARD_SILENT_ERROR_TYPES
+
+    def test_refused_not_silent(self):
+        assert "REFUSED" not in _WILDCARD_SILENT_ERROR_TYPES
+
+    def test_silent_error_types_is_set(self):
+        assert isinstance(_WILDCARD_SILENT_ERROR_TYPES, set)
