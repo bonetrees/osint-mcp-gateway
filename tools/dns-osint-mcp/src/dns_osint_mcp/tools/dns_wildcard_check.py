@@ -128,6 +128,10 @@ async def dns_wildcard_check(  # pylint: disable=too-many-arguments,too-many-pos
         if isinstance(result, BaseException):
             if isinstance(result, (asyncio.CancelledError, KeyboardInterrupt)):
                 raise result
+            if isinstance(result, DNSQueryError):
+                raise ToolError(
+                    f"DNS query failed [{result.error_type}]: {result.message}"
+                ) from result
             raise ToolError(
                 f"Unexpected error during wildcard check: {result}"
             ) from result
