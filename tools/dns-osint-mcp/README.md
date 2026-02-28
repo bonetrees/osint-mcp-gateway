@@ -1,6 +1,6 @@
 # DNS OSINT MCP Server
 
-An MCP (Model Context Protocol) server that provides Claude with DNS reconnaissance and OSINT capabilities. No API key required — all queries use public DNS resolvers.
+An MCP (Model Context Protocol) server that provides Claude with DNS reconnaissance and OSINT capabilities. No API key required — supports both your system resolver and public DNS resolvers.
 
 ## Features
 
@@ -67,7 +67,7 @@ Add this configuration to your Claude Desktop config file:
   "mcpServers": {
     "dns-osint": {
       "command": "/full/path/to/poetry",
-      "args": ["run", "-C", "/path/to/dns-osint-mcp", "python", "-m", "dns_osint_mcp"],
+      "args": ["-C", "/path/to/dns-osint-mcp", "run", "python", "-m", "dns_osint_mcp"],
       "cwd": "/path/to/dns-osint-mcp"
     }
   }
@@ -155,6 +155,7 @@ To connect Claude Desktop, add to your `claude_desktop_config.json`:
     "dns-osint": {
       "command": "npx",
       "args": [
+        "-y",
         "mcp-remote",
         "http://localhost:8001/mcp"
       ]

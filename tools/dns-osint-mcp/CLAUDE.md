@@ -40,9 +40,9 @@ src/dns_osint_mcp/
 - **No API key.** `DNSClient.from_environment()` reads optional config only. Server always starts.
 - **Lifespan manages DNSClient.** Client owns `DNSRateLimiter`. `get_client(ctx)` extracts from `ctx.request_context.lifespan_context["client"]`.
 - **Pydantic Annotated types.** `DomainStr`, `IPv4Str`, `RecordTypeStr`, `ResolverTypeStr`, `ClampedWorkers`, `ClampedTestCount`, `DomainList`, `IPList`. FastMCP validates before tool entry.
-- **Errors raise ToolError.** Client raises `DNSQueryError`. Tools catch and raise `ToolError`. Never return `{"error": ...}` dicts.
+- **Errors raise ToolError.** Client raises `DNSQueryError`. Tools catch and raise `ToolError` for tool-level failures. Tools never return top-level `{"error": ...}` payloads instead of raising `ToolError`.
 - **Curated responses.** Data + compact signal flags (`is_consistent`, `has_wildcard`, `cdn_pattern_detected`). No OSINT narrative.
-- **Bulk input caps.** `DomainList` and `IPList` capped at 500 entries. Individual items validated per-entry in tool body (partial success, `error_type: "VALIDATION"` for bad entries).
+- **Bulk input caps + per-item errors.** `DomainList` and `IPList` capped at 500 entries. Individual items validated per-entry in tool body. Within successful bulk responses, individual results may include an `error` field (partial success, e.g. `error_type: "VALIDATION"` for bad entries), which is distinct from tool-level failures handled via `ToolError`.
 
 ## Adding a Tool
 

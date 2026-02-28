@@ -64,13 +64,21 @@ def main() -> None:
             )
 
         endpoint = "/mcp" if args.transport == "streamable-http" else "/sse"
+        # Use localhost in connect hint when bound to wildcard (0.0.0.0)
+        connect_host = args.host
+        try:
+            if ipaddress.ip_address(args.host).is_unspecified:
+                connect_host = "localhost"
+        except ValueError:
+            pass
+
         print(
             f"Starting DNS OSINT Server with {args.transport} transport "
             f"on {args.host}:{args.port}...",
             file=sys.stderr,
         )
         print(
-            f"Connect Claude Desktop to: http://{args.host}:{args.port}{endpoint}",
+            f"Connect Claude Desktop to: http://{connect_host}:{args.port}{endpoint}",
             file=sys.stderr,
         )
 

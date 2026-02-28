@@ -1,6 +1,6 @@
 FROM python:3.13-slim AS builder
 WORKDIR /app
-RUN pip install poetry
+RUN pip install "poetry==2.3.2" poetry-plugin-export
 COPY pyproject.toml poetry.lock* ./
 RUN poetry export -f requirements.txt --output requirements.txt --without dev
 COPY src/ src/

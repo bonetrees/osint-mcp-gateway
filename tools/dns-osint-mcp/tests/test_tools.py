@@ -10,7 +10,6 @@ import json
 import pkgutil
 from unittest.mock import AsyncMock, patch
 
-import pytest
 import pytest_asyncio
 from fastmcp import Client
 
