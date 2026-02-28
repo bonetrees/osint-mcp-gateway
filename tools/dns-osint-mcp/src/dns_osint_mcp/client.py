@@ -211,7 +211,7 @@ def _classify_aiodns_error(error: Exception) -> str:
         return "NODATA"
     if "TIMEOUT" in msg:
         return "TIMEOUT"
-    if "SERVFAIL" in msg:
+    if "SERVFAIL" in msg or "GENERAL FAILURE" in msg:
         return "SERVFAIL"
     if "REFUSED" in msg:
         return "REFUSED"

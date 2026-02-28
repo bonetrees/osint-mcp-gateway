@@ -75,6 +75,10 @@ src/dns_osint_mcp/
 
 Most record types return NXDOMAIN/NODATA — expected. Silently drop `DNSQueryError` with `error_type in ("NXDOMAIN", "NODATA")`. Only `TIMEOUT`, `SERVFAIL`, `REFUSED`, `UNKNOWN` go into `failed_types`.
 
+### SERVFAIL in dns_wildcard_check
+
+Some nameservers return SERVFAIL (pycares error code 3: `"DNS server returned general failure"`) instead of NXDOMAIN for non-existent subdomains. The wildcard tool treats SERVFAIL as silent (no wildcard) alongside NXDOMAIN/NODATA. Note: `_classify_aiodns_error` uses string matching — `"GENERAL FAILURE"` maps to SERVFAIL. A migration to pycares error codes is tracked as technical debt.
+
 ### Bulk tool per-entry validation
 
 `DomainList` and `IPList` cap list size but don't validate individual entries. Catch invalid entries per-item inside the concurrent task, return `error_type: "VALIDATION"` for that entry, continue the batch.

@@ -777,8 +777,8 @@ class TestWildcardConstants:
     def test_timeout_not_silent(self):
         assert "TIMEOUT" not in _WILDCARD_SILENT_ERROR_TYPES
 
-    def test_servfail_not_silent(self):
-        assert "SERVFAIL" not in _WILDCARD_SILENT_ERROR_TYPES
+    def test_servfail_is_silent(self):
+        assert "SERVFAIL" in _WILDCARD_SILENT_ERROR_TYPES
 
     def test_refused_not_silent(self):
         assert "REFUSED" not in _WILDCARD_SILENT_ERROR_TYPES
