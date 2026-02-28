@@ -1,0 +1,19 @@
+FROM python:3.13-slim AS builder
+WORKDIR /app
+RUN pip install poetry
+COPY pyproject.toml poetry.lock* ./
+RUN poetry export -f requirements.txt --output requirements.txt --without dev
+COPY src/ src/
+
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src
+WORKDIR /app
+RUN useradd --create-home --shell /bin/bash appuser
+COPY --from=builder /app/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=builder /app/src/ src/
+USER appuser
+EXPOSE 8001
+CMD ["python", "-m", "dns_osint_mcp", "--transport", "streamable-http", "--host", "0.0.0.0"]

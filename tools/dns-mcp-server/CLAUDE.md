@@ -4,7 +4,7 @@ DNS OSINT MCP server providing 8 async DNS reconnaissance tools. Functional but 
 
 **Status:** Legacy. No new features. Bug fixes only if blocking active use.
 
-**v0.2.0 rewrite progress:** Phases 1–4 complete. Next: Phase 5 (Integration + Packaging).
+**v0.2.0 rewrite progress:** All 5 phases complete. Server is fully operational at `../dns-osint-mcp/`.
 
 ## Commands
 
