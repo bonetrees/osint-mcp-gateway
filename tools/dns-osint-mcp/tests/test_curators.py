@@ -9,6 +9,9 @@ from dns_osint_mcp.tools._curation_helpers import (
     derive_resolver_id,
     detect_cdn_pattern,
 )
+from dns_osint_mcp.tools.dns_bulk_query import _curate_bulk_query_result
+from dns_osint_mcp.tools.dns_bulk_reverse_lookup import _curate_bulk_reverse_result
+from dns_osint_mcp.tools.dns_propagation_check import _curate_propagation_result
 from dns_osint_mcp.tools.dns_query import _curate_query_result
 from dns_osint_mcp.tools.dns_query_all import (
     _ALL_RECORD_TYPES,
@@ -16,6 +19,7 @@ from dns_osint_mcp.tools.dns_query_all import (
     _curate_query_all_result,
 )
 from dns_osint_mcp.tools.dns_reverse_lookup import _curate_reverse_result
+from dns_osint_mcp.tools.dns_wildcard_check import _curate_wildcard_result
 
 
 # ---------------------------------------------------------------------------
@@ -344,3 +348,404 @@ class TestQueryAllConstants:
 
     def test_silent_error_types_is_set(self):
         assert isinstance(_SILENT_ERROR_TYPES, set)
+
+
+# ---------------------------------------------------------------------------
+# _curate_bulk_query_result (from dns_bulk_query.py)
+# ---------------------------------------------------------------------------
+
+
+class TestCurateBulkQueryResult:
+    def test_happy_path(self):
+        results = [
+            {
+                "domain": "a.com",
+                "record_type": "A",
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+                "query_time_seconds": 0.05,
+            },
+            {
+                "domain": "b.com",
+                "record_type": "A",
+                "error": "NXDOMAIN",
+                "error_type": "NXDOMAIN",
+                "query_time_seconds": 0.03,
+            },
+        ]
+        result = _curate_bulk_query_result("A", "system", results, 0.1)
+        assert result["record_type"] == "A"
+        assert result["resolver"] == "system"
+        assert result["domain_count"] == 2
+        assert result["successful_queries"] == 1
+        assert result["failed_queries"] == 1
+        assert result["total_query_time_seconds"] == 0.1
+        assert result["results"] == results
+
+    def test_empty_domains(self):
+        result = _curate_bulk_query_result("A", "system", [], 0.001)
+        assert result["domain_count"] == 0
+        assert result["successful_queries"] == 0
+        assert result["failed_queries"] == 0
+        assert result["results"] == []
+
+    def test_all_fields_present(self):
+        result = _curate_bulk_query_result("MX", "google", [], 0.0)
+        expected_keys = {
+            "record_type",
+            "resolver",
+            "domain_count",
+            "successful_queries",
+            "failed_queries",
+            "total_query_time_seconds",
+            "average_query_time_seconds",
+            "results",
+        }
+        assert set(result.keys()) == expected_keys
+
+    def test_average_query_time_rounding(self):
+        results = [
+            {
+                "domain": "a.com",
+                "record_type": "A",
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+                "query_time_seconds": 0.1111,
+            },
+            {
+                "domain": "b.com",
+                "record_type": "A",
+                "records": ["5.6.7.8"],
+                "record_count": 1,
+                "query_time_seconds": 0.2222,
+            },
+        ]
+        result = _curate_bulk_query_result("A", "system", results, 0.5)
+        # Average of 0.1111 and 0.2222 = 0.16665, rounded to 0.167
+        assert result["average_query_time_seconds"] == 0.167
+
+    def test_average_time_zero_when_all_failed(self):
+        results = [
+            {
+                "domain": "bad.com",
+                "record_type": "A",
+                "error": "TIMEOUT",
+                "error_type": "TIMEOUT",
+                "query_time_seconds": 5.0,
+            },
+        ]
+        result = _curate_bulk_query_result("A", "system", results, 5.0)
+        assert result["average_query_time_seconds"] == 0.0
+        assert result["successful_queries"] == 0
+        assert result["failed_queries"] == 1
+
+
+# ---------------------------------------------------------------------------
+# _curate_bulk_reverse_result (from dns_bulk_reverse_lookup.py)
+# ---------------------------------------------------------------------------
+
+
+class TestCurateBulkReverseResult:
+    def test_happy_path(self):
+        results = [
+            {
+                "ip": "8.8.8.8",
+                "reverse_domain": "8.8.8.8.in-addr.arpa.",
+                "hostnames": ["dns.google"],
+                "hostname_count": 1,
+                "query_time_seconds": 0.04,
+            },
+            {
+                "ip": "999.999.999.999",
+                "error": "Invalid IPv4",
+                "error_type": "VALIDATION",
+            },
+        ]
+        result = _curate_bulk_reverse_result("system", results, 0.08)
+        assert result["ip_count"] == 2
+        assert result["successful_queries"] == 1
+        assert result["failed_queries"] == 1
+
+    def test_empty_ips(self):
+        result = _curate_bulk_reverse_result("system", [], 0.001)
+        assert result["ip_count"] == 0
+        assert result["successful_queries"] == 0
+        assert result["failed_queries"] == 0
+        assert result["results"] == []
+
+    def test_all_fields_present(self):
+        result = _curate_bulk_reverse_result("google", [], 0.0)
+        expected_keys = {
+            "resolver",
+            "ip_count",
+            "successful_queries",
+            "failed_queries",
+            "total_query_time_seconds",
+            "average_query_time_seconds",
+            "results",
+        }
+        assert set(result.keys()) == expected_keys
+
+    def test_average_query_time_rounding(self):
+        results = [
+            {
+                "ip": "1.1.1.1",
+                "reverse_domain": "1.1.1.1.in-addr.arpa.",
+                "hostnames": ["one.one.one.one"],
+                "hostname_count": 1,
+                "query_time_seconds": 0.0333,
+            },
+            {
+                "ip": "8.8.8.8",
+                "reverse_domain": "8.8.8.8.in-addr.arpa.",
+                "hostnames": ["dns.google"],
+                "hostname_count": 1,
+                "query_time_seconds": 0.0666,
+            },
+        ]
+        result = _curate_bulk_reverse_result("system", results, 0.1)
+        # Average of 0.0333 and 0.0666 = 0.04995, rounded to 0.05
+        assert result["average_query_time_seconds"] == 0.05
+
+    def test_uses_ip_count_not_domain_count(self):
+        results = [
+            {
+                "ip": "1.2.3.4",
+                "reverse_domain": "4.3.2.1.in-addr.arpa.",
+                "hostnames": [],
+                "hostname_count": 0,
+                "query_time_seconds": 0.01,
+            },
+        ]
+        result = _curate_bulk_reverse_result("system", results, 0.02)
+        assert "ip_count" in result
+        assert "domain_count" not in result
+
+
+# ---------------------------------------------------------------------------
+# _curate_propagation_result (from dns_propagation_check.py)
+# ---------------------------------------------------------------------------
+
+
+class TestCuratePropagationResult:
+    def test_consistent_results(self):
+        resolver_results = {
+            "google": {
+                "nameserver": "8.8.8.8",
+                "query_time_seconds": 0.03,
+                "records": ["93.184.216.34"],
+                "record_count": 1,
+            },
+            "cloudflare": {
+                "nameserver": "1.1.1.1",
+                "query_time_seconds": 0.02,
+                "records": ["93.184.216.34"],
+                "record_count": 1,
+            },
+        }
+        result = _curate_propagation_result("example.com", "A", resolver_results, 0.05)
+        assert result["is_consistent"] is True
+        assert result["consistency_status"] == "CONSISTENT"
+        assert result["unique_response_count"] == 1
+
+    def test_inconsistent_results(self):
+        resolver_results = {
+            "google": {
+                "nameserver": "8.8.8.8",
+                "query_time_seconds": 0.03,
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+            },
+            "cloudflare": {
+                "nameserver": "1.1.1.1",
+                "query_time_seconds": 0.02,
+                "records": ["5.6.7.8"],
+                "record_count": 1,
+            },
+        }
+        result = _curate_propagation_result("example.com", "A", resolver_results, 0.06)
+        assert result["is_consistent"] is False
+        assert result["consistency_status"] == "INCONSISTENT"
+        assert result["unique_response_count"] == 2
+
+    def test_std_dev_none_when_fewer_than_two(self):
+        resolver_results = {
+            "google": {
+                "nameserver": "8.8.8.8",
+                "query_time_seconds": 0.03,
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+            },
+            "cloudflare": {
+                "nameserver": "1.1.1.1",
+                "query_time_seconds": 5.0,
+                "records": [],
+                "record_count": 0,
+                "error": "TIMEOUT: query timed out",
+            },
+        }
+        result = _curate_propagation_result("example.com", "A", resolver_results, 5.1)
+        assert result["response_time_stats"]["std_dev"] is None
+        assert result["successful_queries"] == 1
+        assert result["failed_queries"] == 1
+
+    def test_response_time_stats_rounding(self):
+        resolver_results = {
+            "google": {
+                "nameserver": "8.8.8.8",
+                "query_time_seconds": 0.02345,
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+            },
+            "cloudflare": {
+                "nameserver": "1.1.1.1",
+                "query_time_seconds": 0.04567,
+                "records": ["1.2.3.4"],
+                "record_count": 1,
+            },
+        }
+        result = _curate_propagation_result("example.com", "A", resolver_results, 0.07)
+        stats = result["response_time_stats"]
+        assert stats["min_time"] == 0.023
+        assert stats["max_time"] == 0.046
+        # mean of 0.02345 + 0.04567 = 0.03456, rounds to 0.035
+        assert stats["avg_time"] == 0.035
+
+    def test_all_fields_present(self):
+        result = _curate_propagation_result("x.com", "A", {}, 0.0)
+        expected_keys = {
+            "domain",
+            "record_type",
+            "total_resolvers_queried",
+            "successful_queries",
+            "failed_queries",
+            "is_consistent",
+            "consistency_status",
+            "unique_response_count",
+            "resolver_results",
+            "response_time_stats",
+            "total_query_time_seconds",
+        }
+        assert set(result.keys()) == expected_keys
+
+    def test_empty_resolvers_consistent(self):
+        result = _curate_propagation_result("x.com", "A", {}, 0.0)
+        assert result["is_consistent"] is True
+        assert result["unique_response_count"] == 0
+        assert result["total_resolvers_queried"] == 0
+
+    def test_all_failed_resolvers_consistent(self):
+        resolver_results = {
+            "google": {
+                "nameserver": "8.8.8.8",
+                "query_time_seconds": 5.0,
+                "records": [],
+                "record_count": 0,
+                "error": "TIMEOUT",
+            },
+            "cloudflare": {
+                "nameserver": "1.1.1.1",
+                "query_time_seconds": 5.0,
+                "records": [],
+                "record_count": 0,
+                "error": "TIMEOUT",
+            },
+        }
+        result = _curate_propagation_result("example.com", "A", resolver_results, 5.0)
+        # No successful results → 0 groups → consistent
+        assert result["is_consistent"] is True
+        assert result["unique_response_count"] == 0
+        assert result["successful_queries"] == 0
+        assert result["failed_queries"] == 2
+
+
+# ---------------------------------------------------------------------------
+# _curate_wildcard_result (from dns_wildcard_check.py)
+# ---------------------------------------------------------------------------
+
+
+class TestCurateWildcardResult:
+    def test_wildcard_detected(self):
+        wildcard_by_type = {
+            "A": {"detected": True, "unique_records": ["1.2.3.4"]},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.5, "system"
+        )
+        assert result["has_wildcard"] is True
+        assert result["wildcard_by_type"]["A"]["detected"] is True
+
+    def test_no_wildcard(self):
+        wildcard_by_type = {
+            "A": {"detected": False, "unique_records": []},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.3, "system"
+        )
+        assert result["has_wildcard"] is False
+
+    def test_cdn_pattern_detected(self):
+        wildcard_by_type = {
+            "A": {"detected": False, "unique_records": []},
+            "CNAME": {
+                "detected": True,
+                "unique_records": ["cdn.cloudflare.net"],
+            },
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, True, 0.4, "system"
+        )
+        assert result["cdn_pattern_detected"] is True
+        assert result["has_wildcard"] is True
+
+    def test_no_cdn_pattern(self):
+        wildcard_by_type = {
+            "A": {"detected": True, "unique_records": ["10.0.0.1"]},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.2, "system"
+        )
+        assert result["cdn_pattern_detected"] is False
+
+    def test_both_type_keys_always_present(self):
+        wildcard_by_type = {
+            "A": {"detected": False, "unique_records": []},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.1, "system"
+        )
+        assert "A" in result["wildcard_by_type"]
+        assert "CNAME" in result["wildcard_by_type"]
+
+    def test_all_fields_present(self):
+        wildcard_by_type = {
+            "A": {"detected": False, "unique_records": []},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.1, "system"
+        )
+        expected_keys = {
+            "domain",
+            "test_count",
+            "has_wildcard",
+            "wildcard_by_type",
+            "cdn_pattern_detected",
+            "total_query_time_seconds",
+            "resolver",
+        }
+        assert set(result.keys()) == expected_keys
+
+    def test_rounding(self):
+        wildcard_by_type = {
+            "A": {"detected": False, "unique_records": []},
+            "CNAME": {"detected": False, "unique_records": []},
+        }
+        result = _curate_wildcard_result(
+            "example.com", 3, wildcard_by_type, False, 0.12345, "system"
+        )
+        assert result["total_query_time_seconds"] == 0.123
