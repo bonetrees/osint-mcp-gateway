@@ -416,6 +416,16 @@ class TestDnsWildcardCheckTool:
         )
         assert result["has_wildcard"] is False
 
+    async def test_servfail_treated_as_no_wildcard(self, tool_client: tuple) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = DNSQueryError("SERVFAIL", "SERVFAIL")
+        result = await call_tool(
+            tool_client,
+            "dns_wildcard_check",
+            {"domain": "example.com"},
+        )
+        assert result["has_wildcard"] is False
+
     async def test_cdn_detection(self, tool_client: tuple) -> None:
         _, mock = tool_client
         mock.query.return_value = ["d1234.cloudfront.net"]
