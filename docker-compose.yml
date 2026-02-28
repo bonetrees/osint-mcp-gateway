@@ -3,7 +3,7 @@ services:
   dns-osint:
     build: ./tools/dns-osint-mcp
     ports:
-      - "127.0.0.1:9104:8000"
+      - "127.0.0.1:9104:8001"
     environment:
       - DNS_MCP_LOG_LEVEL=INFO
     restart: unless-stopped
