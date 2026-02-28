@@ -1,20 +1,19 @@
-version: '3.8'
-
 services:
   # DNS-OSINT MCP Server
-  # dns-osint:
-  #   build: ./tools/dns-osint
-  #   ports:
-  #     - "8001:8000"
-  #   environment:
-  #     - LOG_LEVEL=INFO
-  #   restart: unless-stopped
+  dns-osint:
+    build: ./tools/dns-osint-mcp
+    ports:
+      - "127.0.0.1:9104:8001"
+    environment:
+      - DNS_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
 
   # Shodan MCP Server
   shodan:
     build: ./tools/shodan_mcp
     ports:
-      - "9102:8000"
+      - "127.0.0.1:9102:8000"
     environment:
       - SHODAN_API_KEY=${SHODAN_API_KEY}
       - SHODAN_MCP_LOG_LEVEL=INFO
