@@ -6,8 +6,8 @@ Supports streamable HTTP (recommended), SSE (legacy), and stdio (local dev) tran
 ## Commands
 
 - `poetry install` — install dependencies
-- `poetry run python -m dns_osint_mcp` — run (streamable-http, default port 8001)
-- `poetry run python -m dns_osint_mcp --transport sse --port 8001` — SSE transport
+- `poetry run python -m dns_osint_mcp` — run (streamable-http, default port 8000)
+- `poetry run python -m dns_osint_mcp --transport sse --port 8000` — SSE transport
 - `poetry run python -m dns_osint_mcp --transport stdio` — stdio (Claude Desktop)
 - `poetry run black src/ tests/` — format code
 - `poetry run pylint src/dns_osint_mcp/` — lint code

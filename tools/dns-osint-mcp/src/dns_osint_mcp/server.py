@@ -37,10 +37,10 @@ async def health_check(_request: Request) -> JSONResponse:
 
 
 # Transport configuration — mutable via configure()
-_transport_config: dict[str, object] = {"host": "127.0.0.1", "port": 8001}
+_transport_config: dict[str, object] = {"host": "127.0.0.1", "port": 8000}
 
 
-def configure(host: str = "127.0.0.1", port: int = 8001) -> None:
+def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Configure host and port for HTTP transports."""
     _transport_config["host"] = host
     _transport_config["port"] = port

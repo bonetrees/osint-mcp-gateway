@@ -38,13 +38,13 @@ Best for containerization, remote access, or gateway integration:
 ```bash
 poetry run python -m dns_osint_mcp
 # or explicitly:
-poetry run python -m dns_osint_mcp --transport streamable-http --port 8001
+poetry run python -m dns_osint_mcp --transport streamable-http --port 8000
 ```
 
 #### SSE Transport (Legacy)
 Preserved for backward compatibility with older MCP clients:
 ```bash
-poetry run python -m dns_osint_mcp --transport sse --port 8001
+poetry run python -m dns_osint_mcp --transport sse --port 8000
 ```
 
 #### stdio Transport
@@ -82,7 +82,7 @@ Find your Poetry path with: `which poetry`
 **Step 1:** Start the server in a separate terminal:
 ```bash
 cd /path/to/dns-osint-mcp
-poetry run python -m dns_osint_mcp --transport streamable-http --port 8001
+poetry run python -m dns_osint_mcp --transport streamable-http --port 8000
 ```
 
 **Step 2:** Fix npm permissions (if needed):
@@ -99,7 +99,7 @@ sudo chown -R $(id -u):$(id -g) "$HOME/.npm"
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8001/mcp"
+        "http://127.0.0.1:8000/mcp"
       ]
     }
   }
@@ -116,7 +116,7 @@ For older MCP clients that don't support streamable HTTP:
 
 **Step 1:** Start the SSE server:
 ```bash
-poetry run python -m dns_osint_mcp --transport sse --port 8001
+poetry run python -m dns_osint_mcp --transport sse --port 8000
 ```
 
 **Step 2:** Configure Claude Desktop:
@@ -128,7 +128,7 @@ poetry run python -m dns_osint_mcp --transport sse --port 8001
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8001/sse"
+        "http://127.0.0.1:8000/sse"
       ]
     }
   }
@@ -142,14 +142,14 @@ Build and run the server in a container:
 ```bash
 cd tools/dns-osint-mcp
 docker build -t dns-osint-mcp .
-docker run --rm -p 127.0.0.1:8001:8001 dns-osint-mcp
+docker run --rm -p 127.0.0.1:8000:8000 dns-osint-mcp
 ```
 
-The server runs on `http://localhost:8001/mcp` (streamable-http transport).
+The server runs on `http://localhost:8000/mcp` (streamable-http transport).
 
 Verify it's running:
 ```bash
-curl http://localhost:8001/health
+curl http://localhost:8000/health
 # {"status":"ok","server":"dns-osint-mcp"}
 ```
 
@@ -163,7 +163,7 @@ To connect Claude Desktop, add to your `claude_desktop_config.json`:
       "args": [
         "-y",
         "mcp-remote",
-        "http://localhost:8001/mcp"
+        "http://localhost:8000/mcp"
       ]
     }
   }
