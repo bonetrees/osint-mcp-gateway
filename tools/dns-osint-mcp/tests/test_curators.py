@@ -408,24 +408,26 @@ class TestCurateBulkQueryResult:
         assert set(result.keys()) == expected_keys
 
     def test_average_query_time_rounding(self):
+        # Per-item query_time_seconds are already rounded to 3 decimals by the
+        # tool before reaching the curator, so test data uses pre-rounded values.
         results = [
             {
                 "domain": "a.com",
                 "record_type": "A",
                 "records": ["1.2.3.4"],
                 "record_count": 1,
-                "query_time_seconds": 0.1111,
+                "query_time_seconds": 0.111,
             },
             {
                 "domain": "b.com",
                 "record_type": "A",
                 "records": ["5.6.7.8"],
                 "record_count": 1,
-                "query_time_seconds": 0.2222,
+                "query_time_seconds": 0.222,
             },
         ]
         result = _curate_bulk_query_result("A", "system", results, 0.5)
-        # Average of 0.1111 and 0.2222 = 0.16665, rounded to 0.167
+        # Average of 0.111 and 0.222 = 0.1665, rounded to 0.167
         assert result["average_query_time_seconds"] == 0.167
 
     def test_average_time_zero_when_all_failed(self):
@@ -491,24 +493,26 @@ class TestCurateBulkReverseResult:
         assert set(result.keys()) == expected_keys
 
     def test_average_query_time_rounding(self):
+        # Per-item query_time_seconds are already rounded to 3 decimals by the
+        # tool before reaching the curator, so test data uses pre-rounded values.
         results = [
             {
                 "ip": "1.1.1.1",
                 "reverse_domain": "1.1.1.1.in-addr.arpa.",
                 "hostnames": ["one.one.one.one"],
                 "hostname_count": 1,
-                "query_time_seconds": 0.0333,
+                "query_time_seconds": 0.033,
             },
             {
                 "ip": "8.8.8.8",
                 "reverse_domain": "8.8.8.8.in-addr.arpa.",
                 "hostnames": ["dns.google"],
                 "hostname_count": 1,
-                "query_time_seconds": 0.0666,
+                "query_time_seconds": 0.067,
             },
         ]
         result = _curate_bulk_reverse_result("system", results, 0.1)
-        # Average of 0.0333 and 0.0666 = 0.04995, rounded to 0.05
+        # Average of 0.033 and 0.067 = 0.05
         assert result["average_query_time_seconds"] == 0.05
 
     def test_uses_ip_count_not_domain_count(self):
