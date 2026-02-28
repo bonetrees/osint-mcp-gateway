@@ -22,7 +22,7 @@ from ..validation_types import (
 from ._curation_helpers import derive_resolver_id, detect_cdn_pattern
 
 _WILDCARD_QUERY_TYPES: list[str] = ["A", "CNAME"]
-_SILENT_ERROR_TYPES: set[str] = {"NXDOMAIN", "NODATA"}
+_SILENT_ERROR_TYPES: set[str] = {"NXDOMAIN", "NODATA", "SERVFAIL"}
 """Error types silently treated as 'no wildcard' — expected for non-existent subdomains."""
 _RANDOM_LABEL_LENGTH = 32
 _RANDOM_ALPHABET = string.ascii_lowercase + string.digits
