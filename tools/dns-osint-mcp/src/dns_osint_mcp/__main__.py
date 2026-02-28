@@ -32,8 +32,8 @@ def main() -> None:
     parser.add_argument(
         "--port",
         type=int,
-        default=8001,
-        help="Port for HTTP transports (default: 8001)",
+        default=8000,
+        help="Port for HTTP transports (default: 8000)",
     )
     parser.add_argument(
         "--host",
