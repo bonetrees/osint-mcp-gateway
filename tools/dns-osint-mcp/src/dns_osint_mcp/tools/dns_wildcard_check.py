@@ -8,6 +8,7 @@ import time
 from typing import Annotated
 
 from fastmcp import Context
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from ..client import DNSQueryError
@@ -21,6 +22,8 @@ from ..validation_types import (
 from ._curation_helpers import derive_resolver_id, detect_cdn_pattern
 
 _WILDCARD_QUERY_TYPES: list[str] = ["A", "CNAME"]
+_SILENT_ERROR_TYPES: set[str] = {"NXDOMAIN", "NODATA"}
+"""Error types silently treated as 'no wildcard' — expected for non-existent subdomains."""
 _RANDOM_LABEL_LENGTH = 32
 _RANDOM_ALPHABET = string.ascii_lowercase + string.digits
 
@@ -109,9 +112,10 @@ async def dns_wildcard_check(  # pylint: disable=too-many-arguments,too-many-pos
                 subdomain, record_type, nameserver, resolver_type, timeout
             )
             return record_type, records
-        except DNSQueryError:
-            # NXDOMAIN / NODATA are expected — means no wildcard for this type
-            return record_type, []
+        except DNSQueryError as exc:
+            if exc.error_type in _SILENT_ERROR_TYPES:
+                return record_type, []
+            raise
 
     overall_start = time.perf_counter()
     tasks = [
@@ -124,8 +128,9 @@ async def dns_wildcard_check(  # pylint: disable=too-many-arguments,too-many-pos
         if isinstance(result, BaseException):
             if isinstance(result, (asyncio.CancelledError, KeyboardInterrupt)):
                 raise result
-            # Silently skip unexpected errors for individual subdomain tests
-            continue
+            raise ToolError(
+                f"Unexpected error during wildcard check: {result}"
+            ) from result
         record_type, records = result
         records_by_type[record_type].extend(records)
 

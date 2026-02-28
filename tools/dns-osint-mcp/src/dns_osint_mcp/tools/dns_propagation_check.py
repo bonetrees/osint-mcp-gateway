@@ -12,7 +12,7 @@ from pydantic import Field
 
 from ..client import DNSQueryError
 from ..server import get_client, mcp
-from ..validation_types import DomainStr, RecordTypeStr
+from ..validation_types import DomainStr, RecordTypeStr, validate_ipv4
 from ._curation_helpers import curate_resolver_result
 
 DEFAULT_PROPAGATION_RESOLVERS: dict[str, str] = {
@@ -126,9 +126,21 @@ async def dns_propagation_check(  # pylint: disable=too-many-locals
         - Check if all major resolvers see the same MX records
     """
     client = get_client(ctx)
-    resolver_map = resolvers or DEFAULT_PROPAGATION_RESOLVERS
+    if resolvers is None:
+        resolver_map = DEFAULT_PROPAGATION_RESOLVERS
+    else:
+        resolver_map = resolvers
 
-    async def query_resolver(name: str, ip: str) -> tuple[str, dict]:
+    async def query_resolver(name: str, ip_raw: str) -> tuple[str, dict]:
+        try:
+            ip = validate_ipv4(ip_raw)
+        except ValueError as exc:
+            return name, curate_resolver_result(
+                nameserver=ip_raw,
+                records=None,
+                query_time=0.0,
+                error=f"VALIDATION: {exc}",
+            )
         start = time.perf_counter()
         try:
             records = await client.query(
