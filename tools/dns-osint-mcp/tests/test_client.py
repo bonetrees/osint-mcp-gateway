@@ -110,6 +110,11 @@ class TestClassifyAiodnsError:
     def test_servfail(self):
         assert _classify_aiodns_error(Exception("SERVFAIL")) == "SERVFAIL"
 
+    def test_servfail_general_failure(self):
+        """pycares error code 3 uses this wording instead of 'SERVFAIL'."""
+        err = Exception("(3, 'DNS server returned general failure')")
+        assert _classify_aiodns_error(err) == "SERVFAIL"
+
     def test_refused(self):
         assert _classify_aiodns_error(Exception("Refused")) == "REFUSED"
 
