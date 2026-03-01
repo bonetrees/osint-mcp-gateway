@@ -109,5 +109,7 @@ def get_client(ctx: Context) -> ShodanAsyncClient:
             "is the server running with the correct lifespan?"
         ) from e
     if not isinstance(client, ShodanAsyncClient):
-        raise RuntimeError("Expected ShodanAsyncClient in lifespan context")
+        raise RuntimeError(
+            f"Expected ShodanAsyncClient in lifespan context, got {type(client).__name__!r}"
+        )
     return client

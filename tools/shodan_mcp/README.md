@@ -260,7 +260,7 @@ src/shodan_mcp/
 ### Dependencies
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, serialization); `mcp` is a transitive dependency
 - `httpx` (>=0.28.0) — Async HTTP client for Shodan REST API
-- `python-decouple` (>=3.8) — Environment variable management
+- `python-dotenv` (>=1.0.0) — `.env` file loading
 
 ### Python Version
 Requires Python 3.13.x (>=3.13, <3.14)

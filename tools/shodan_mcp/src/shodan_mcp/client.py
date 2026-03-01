@@ -86,7 +86,7 @@ class ShodanAsyncClient:
         api_key = os.environ.get("SHODAN_API_KEY", "").strip() or None
         if api_key is None:
             logger.warning(
-                "SHODAN_API_KEY not set — client created but API calls will fail"
+                "SHODAN_API_KEY not set or empty — client created but API calls will fail"
             )
         return cls(api_key)
 
