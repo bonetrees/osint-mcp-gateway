@@ -55,6 +55,7 @@ def _curate_search_results(raw_results: list[dict]) -> dict:
 
 
 @mcp.tool(
+    name="search",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"virustotal", "search", "intelligence"},
 )

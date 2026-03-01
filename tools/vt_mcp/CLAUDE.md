@@ -33,12 +33,12 @@ src/vt_mcp/
 └── tools/               # One module per tool, each a @mcp.tool() decorated function
     ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
     ├── _curation_helpers.py  # Shared: extract_detection_stats, extract_top_detections, format_timestamp
-    ├── file_report.py   # vt_file_report: hash → detection summary + metadata
-    ├── url_report.py    # vt_url_report: URL → detection summary + categories
-    ├── domain_report.py # vt_domain_report: domain → reputation + DNS + registrar
-    ├── ip_report.py     # vt_ip_report: IP → reputation + ASN + owner
-    ├── url_scan.py      # vt_url_scan: submit URL for scanning (write operation)
-    └── search.py        # vt_search: VT Intelligence queries (premium feature)
+    ├── file_report.py   # file_report (MCP name): hash → detection summary + metadata
+    ├── url_report.py    # url_report (MCP name): URL → detection summary + categories
+    ├── domain_report.py # domain_report (MCP name): domain → reputation + DNS + registrar
+    ├── ip_report.py     # ip_report (MCP name): IP → reputation + ASN + owner
+    ├── url_scan.py      # url_scan (MCP name): submit URL for scanning (write operation)
+    └── search.py        # search (MCP name): VT Intelligence queries (premium feature)
 ```
 
 ## Key Patterns
@@ -57,7 +57,8 @@ src/vt_mcp/
 - **Error chain**: `vt.APIError` → `VirusTotalAPIError` (client layer) → `ToolError` (tool layer) → `is_error=True` MCP response.
 - **URL ID encoding**: `vt_url_report` uses `vt.url_id(url)` to convert URLs to VT's base64-encoded ID format. This is handled in the client, not the tool.
 - **Non-blocking scan**: `vt_url_scan` does NOT set `wait_for_completion=True`. Returns analysis ID immediately. Caller checks `vt_url_report` later for results.
-- **Tool annotations**: All tools are `readOnlyHint=True` except `vt_url_scan` (`readOnlyHint=False`). All tools are `openWorldHint=True`.
+- **Tool naming**: All tools use explicit `name=` in `@mcp.tool()` to set short MCP-facing names (e.g., `file_report`, `url_scan`). Python function names retain the `vt_` prefix for internal clarity. When mounted behind the gateway with `prefix="vt"`, MCP names become `vt_file_report`, `vt_url_scan`, etc.
+- **Tool annotations**: All tools are `readOnlyHint=True` except `url_scan` (`readOnlyHint=False`). All tools are `openWorldHint=True`.
 - **Circular import safety**: `server.py` creates `mcp` and imports `client.py`. Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools`. The lifespan references `VirusTotalClient` but isn't called at import time.
 
 ## Adding a Tool

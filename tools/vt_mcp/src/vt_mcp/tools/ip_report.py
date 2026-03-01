@@ -44,6 +44,7 @@ def _curate_ip_report(raw: dict) -> dict:
 
 
 @mcp.tool(
+    name="ip_report",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"virustotal", "ip", "network"},
 )
