@@ -172,7 +172,7 @@ To connect Claude Desktop, add to your `claude_desktop_config.json`:
 
 ## Available Tools
 
-### 1. `dns_query`
+### 1. `query`
 Query DNS records for a domain.
 
 **Parameters:**
@@ -187,7 +187,7 @@ Query DNS records for a domain.
 - "Check MX records to find mail servers for example.org"
 - "Query TXT records for SPF/DKIM configuration"
 
-### 2. `dns_reverse_lookup`
+### 2. `reverse_lookup`
 Reverse DNS lookup — find hostnames for an IP address.
 
 **Parameters:**
@@ -200,7 +200,7 @@ Reverse DNS lookup — find hostnames for an IP address.
 - "Find the hostname for 8.8.8.8"
 - "Identify the owner of IP 93.184.216.34"
 
-### 3. `dns_query_all`
+### 3. `query_all`
 Query all DNS record types for a domain concurrently.
 
 **Parameters:**
@@ -213,7 +213,7 @@ Query all DNS record types for a domain concurrently.
 - "Full DNS reconnaissance on example.com"
 - "Enumerate all DNS records for security assessment"
 
-### 4. `dns_bulk_query`
+### 4. `bulk_query`
 Query DNS records for multiple domains concurrently.
 
 **Parameters:**
@@ -228,7 +228,7 @@ Query DNS records for multiple domains concurrently.
 - "Check A records for a list of subdomains"
 - "Bulk TXT record audit for SPF compliance"
 
-### 5. `dns_bulk_reverse_lookup`
+### 5. `bulk_reverse_lookup`
 Reverse DNS lookup for multiple IP addresses concurrently.
 
 **Parameters:**
@@ -242,7 +242,7 @@ Reverse DNS lookup for multiple IP addresses concurrently.
 - "Map a list of IPs to their hostnames"
 - "Bulk PTR record audit for an IP range"
 
-### 6. `dns_propagation_check`
+### 6. `propagation_check`
 Check DNS propagation across multiple public resolvers.
 
 **Parameters:**
@@ -255,7 +255,7 @@ Check DNS propagation across multiple public resolvers.
 - "Verify DNS change has propagated globally for example.com"
 - "Check if all major resolvers see the same MX records"
 
-### 7. `dns_wildcard_check`
+### 7. `wildcard_check`
 Check if a domain has wildcard DNS records configured.
 
 **Parameters:**
@@ -292,13 +292,13 @@ src/dns_osint_mcp/
 └── tools/                   # One module per tool
     ├── __init__.py          # Imports all tools (triggers registration)
     ├── _curation_helpers.py # Shared helpers: CDN detection, resolver ID
-    ├── dns_query.py         # dns_query
-    ├── dns_reverse_lookup.py # dns_reverse_lookup
-    ├── dns_query_all.py     # dns_query_all
-    ├── dns_bulk_query.py    # dns_bulk_query
-    ├── dns_bulk_reverse_lookup.py # dns_bulk_reverse_lookup
-    ├── dns_propagation_check.py   # dns_propagation_check
-    └── dns_wildcard_check.py      # dns_wildcard_check
+    ├── dns_query.py         # query
+    ├── dns_reverse_lookup.py # reverse_lookup
+    ├── dns_query_all.py     # query_all
+    ├── dns_bulk_query.py    # bulk_query
+    ├── dns_bulk_reverse_lookup.py # bulk_reverse_lookup
+    ├── dns_propagation_check.py   # propagation_check
+    └── dns_wildcard_check.py      # wildcard_check
 ```
 
 ### Dependencies

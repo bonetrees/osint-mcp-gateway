@@ -52,6 +52,7 @@ def _curate_query_all_result(
 
 
 @mcp.tool(
+    name="query_all",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"dns", "query", "recon"},
 )

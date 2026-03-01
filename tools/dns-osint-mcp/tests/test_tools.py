@@ -92,13 +92,13 @@ class TestToolMetadata:
         tools = await client.list_tools()
         tool_names = {t.name for t in tools}
         expected = {
-            "dns_query",
-            "dns_reverse_lookup",
-            "dns_query_all",
-            "dns_bulk_query",
-            "dns_bulk_reverse_lookup",
-            "dns_propagation_check",
-            "dns_wildcard_check",
+            "query",
+            "reverse_lookup",
+            "query_all",
+            "bulk_query",
+            "bulk_reverse_lookup",
+            "propagation_check",
+            "wildcard_check",
         }
         assert tool_names == expected
 
@@ -128,7 +128,7 @@ class TestDnsQueryTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_query",
+            "query",
             {"domain": "example.com"},
         )
         assert result["domain"] == "example.com"
@@ -139,20 +139,20 @@ class TestDnsQueryTool:
         _, mock = tool_client
         mock.query.side_effect = DNSQueryError("Connection timed out", "TIMEOUT")
         error_text = await call_tool_expect_error(
-            tool_client, "dns_query", {"domain": "example.com"}
+            tool_client, "query", {"domain": "example.com"}
         )
         assert "TIMEOUT" in error_text
 
     async def test_invalid_domain_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "dns_query", {"domain": "not a domain!!!"}
+            tool_client, "query", {"domain": "not a domain!!!"}
         )
         assert "domain" in error_text.lower() or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
         await call_tool(
-            tool_client, "dns_query", {"domain": "test.org", "record_type": "MX"}
+            tool_client, "query", {"domain": "test.org", "record_type": "MX"}
         )
         mock.query.assert_called_once()
         call_args = mock.query.call_args
@@ -169,7 +169,7 @@ class TestDnsReverseLookupTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_reverse_lookup",
+            "reverse_lookup",
             {"ip": "8.8.8.8"},
         )
         assert result["ip"] == "8.8.8.8"
@@ -180,19 +180,19 @@ class TestDnsReverseLookupTool:
         _, mock = tool_client
         mock.reverse_lookup.side_effect = DNSQueryError("No PTR record", "NXDOMAIN")
         error_text = await call_tool_expect_error(
-            tool_client, "dns_reverse_lookup", {"ip": "192.0.2.1"}
+            tool_client, "reverse_lookup", {"ip": "192.0.2.1"}
         )
         assert "NXDOMAIN" in error_text
 
     async def test_invalid_ip_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "dns_reverse_lookup", {"ip": "999.999.999.999"}
+            tool_client, "reverse_lookup", {"ip": "999.999.999.999"}
         )
         assert "invalid" in error_text.lower() or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "dns_reverse_lookup", {"ip": "1.1.1.1"})
+        await call_tool(tool_client, "reverse_lookup", {"ip": "1.1.1.1"})
         mock.reverse_lookup.assert_called_once()
         assert mock.reverse_lookup.call_args[0][0] == "1.1.1.1"
 
@@ -216,9 +216,7 @@ class TestDnsQueryAllTool:
             raise DNSQueryError("No records", "NXDOMAIN")
 
         mock.query.side_effect = query_side_effect
-        result = await call_tool(
-            tool_client, "dns_query_all", {"domain": "example.com"}
-        )
+        result = await call_tool(tool_client, "query_all", {"domain": "example.com"})
         assert result["domain"] == "example.com"
         assert "A" in result["records"]
         assert "MX" in result["records"]
@@ -228,16 +226,14 @@ class TestDnsQueryAllTool:
     async def test_all_types_timeout(self, tool_client: tuple) -> None:
         _, mock = tool_client
         mock.query.side_effect = DNSQueryError("Timed out", "TIMEOUT")
-        result = await call_tool(
-            tool_client, "dns_query_all", {"domain": "example.com"}
-        )
+        result = await call_tool(tool_client, "query_all", {"domain": "example.com"})
         assert result["records"] == {}
         assert len(result["failed_types"]) == 9
 
     async def test_client_called_for_all_types(self, tool_client: tuple) -> None:
         _, mock = tool_client
         mock.query.side_effect = DNSQueryError("No records", "NXDOMAIN")
-        await call_tool(tool_client, "dns_query_all", {"domain": "example.com"})
+        await call_tool(tool_client, "query_all", {"domain": "example.com"})
         assert mock.query.call_count == 9
 
 
@@ -250,7 +246,7 @@ class TestDnsBulkQueryTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_bulk_query",
+            "bulk_query",
             {"domains": ["example.com", "example.org"]},
         )
         assert result["domain_count"] == 2
@@ -258,13 +254,13 @@ class TestDnsBulkQueryTool:
         assert result["failed_queries"] == 0
 
     async def test_empty_list(self, tool_client: tuple) -> None:
-        result = await call_tool(tool_client, "dns_bulk_query", {"domains": []})
+        result = await call_tool(tool_client, "bulk_query", {"domains": []})
         assert result["domain_count"] == 0
 
     async def test_per_item_validation_error(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_bulk_query",
+            "bulk_query",
             {"domains": ["example.com", ""]},
         )
         assert result["domain_count"] == 2
@@ -277,7 +273,7 @@ class TestDnsBulkQueryTool:
         _, mock = tool_client
         await call_tool(
             tool_client,
-            "dns_bulk_query",
+            "bulk_query",
             {"domains": ["a.com", "b.org", "c.net"]},
         )
         assert mock.query.call_count == 3
@@ -292,7 +288,7 @@ class TestDnsBulkReverseLookupTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_bulk_reverse_lookup",
+            "bulk_reverse_lookup",
             {"ips": ["8.8.8.8", "1.1.1.1"]},
         )
         assert result["ip_count"] == 2
@@ -300,13 +296,13 @@ class TestDnsBulkReverseLookupTool:
         assert result["failed_queries"] == 0
 
     async def test_empty_list(self, tool_client: tuple) -> None:
-        result = await call_tool(tool_client, "dns_bulk_reverse_lookup", {"ips": []})
+        result = await call_tool(tool_client, "bulk_reverse_lookup", {"ips": []})
         assert result["ip_count"] == 0
 
     async def test_per_item_validation_error(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_bulk_reverse_lookup",
+            "bulk_reverse_lookup",
             {"ips": ["8.8.8.8", "999.0.0.0"]},
         )
         assert result["ip_count"] == 2
@@ -319,7 +315,7 @@ class TestDnsBulkReverseLookupTool:
         _, mock = tool_client
         await call_tool(
             tool_client,
-            "dns_bulk_reverse_lookup",
+            "bulk_reverse_lookup",
             {"ips": ["8.8.8.8", "1.1.1.1"]},
         )
         assert mock.reverse_lookup.call_count == 2
@@ -334,7 +330,7 @@ class TestDnsPropagationCheckTool:
     async def test_consistent_results(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_propagation_check",
+            "propagation_check",
             {"domain": "example.com"},
         )
         assert result["domain"] == "example.com"
@@ -344,7 +340,7 @@ class TestDnsPropagationCheckTool:
     async def test_custom_resolvers(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_propagation_check",
+            "propagation_check",
             {
                 "domain": "example.com",
                 "resolvers": {"r1": "1.1.1.1", "r2": "8.8.8.8"},
@@ -370,7 +366,7 @@ class TestDnsPropagationCheckTool:
         mock.query.side_effect = query_side_effect
         result = await call_tool(
             tool_client,
-            "dns_propagation_check",
+            "propagation_check",
             {
                 "domain": "example.com",
                 "resolvers": {"fail": "10.0.0.1", "ok": "8.8.8.8"},
@@ -382,7 +378,7 @@ class TestDnsPropagationCheckTool:
     async def test_response_time_stats(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_propagation_check",
+            "propagation_check",
             {"domain": "example.com"},
         )
         stats = result["response_time_stats"]
@@ -401,7 +397,7 @@ class TestDnsWildcardCheckTool:
     async def test_wildcard_detected(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "dns_wildcard_check",
+            "wildcard_check",
             {"domain": "example.com"},
         )
         assert result["has_wildcard"] is True
@@ -411,7 +407,7 @@ class TestDnsWildcardCheckTool:
         mock.query.side_effect = DNSQueryError("NXDOMAIN", "NXDOMAIN")
         result = await call_tool(
             tool_client,
-            "dns_wildcard_check",
+            "wildcard_check",
             {"domain": "example.com"},
         )
         assert result["has_wildcard"] is False
@@ -421,7 +417,7 @@ class TestDnsWildcardCheckTool:
         mock.query.side_effect = DNSQueryError("SERVFAIL", "SERVFAIL")
         result = await call_tool(
             tool_client,
-            "dns_wildcard_check",
+            "wildcard_check",
             {"domain": "example.com"},
         )
         assert result["has_wildcard"] is False
@@ -431,7 +427,7 @@ class TestDnsWildcardCheckTool:
         mock.query.return_value = ["d1234.cloudfront.net"]
         result = await call_tool(
             tool_client,
-            "dns_wildcard_check",
+            "wildcard_check",
             {"domain": "example.com"},
         )
         assert result["cdn_pattern_detected"] is True

@@ -33,6 +33,7 @@ def _curate_reverse_result(
 
 
 @mcp.tool(
+    name="reverse_lookup",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"dns", "reverse", "ip"},
 )
