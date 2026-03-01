@@ -1,0 +1,127 @@
+# OSINT MCP Server Project
+
+Monorepo for OSINT and threat intelligence MCP servers. Each server is independently deployable, wraps one intelligence source, and follows a shared architecture template. Servers compose through conversation — Claude calls them naturally during investigations.
+
+## Repo Layout
+
+```
+├── CLAUDE.md                          # This file — project-level context
+├── docs/
+│   ├── MCP_SERVER_TEMPLATE.md         # Canonical architecture template
+│   ├── DEPLOYMENT.md                  # Docker and Cloud Run deployment guide
+│   └── PROJECT_VISION.md             # "Vibe Investigate" concept
+├── docker-compose.yml                 # All servers, localhost-bound ports
+├── tools/
+│   ├── shodan_mcp/                    # Shodan API — IP/service/vuln lookups
+│   │   └── CLAUDE.md                  # Server-specific patterns and gotchas
+│   ├── dns-osint-mcp/                 # DNS recon — no API key required
+│   │   └── CLAUDE.md
+│   └── vt_mcp/                        # VirusTotal — file/URL/domain/IP intel
+│       └── CLAUDE.md
+└── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY)
+```
+
+Each server has its own CLAUDE.md with server-specific commands, architecture map, known issues, and gotchas. Read those when working inside a specific server.
+
+## Server Inventory
+
+| Server | Package | Status | Tools | Port | API Key |
+|--------|---------|--------|-------|------|---------|
+| Shodan | `shodan_mcp` | v0.4.0 — mature, 90 tests | 4 | 9102 | `SHODAN_API_KEY` |
+| DNS OSINT | `dns_osint_mcp` | v0.2.0 — mature, tested | 7 | 9104 | None |
+| VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
+
+**Not started:** WHOIS, URLScan.io, Passive DNS, nmap, amass, Sublist3r
+
+## Cross-Server Conventions
+
+These patterns are shared across all servers. The template (`docs/MCP_SERVER_TEMPLATE.md`) has the full specification with code examples.
+
+### Architecture
+
+- **src/ layout** with PEP 621 `[project]` metadata in `pyproject.toml`
+- **One tool per file** in `tools/` directory, each with `@mcp.tool()` function + `_curate_*()` pure function
+- **Lifespan-managed clients** — API clients created in FastMCP lifespan, accessed via `get_client(ctx)`
+- **`get_client(ctx)`** extracts from `ctx.request_context.lifespan_context["client"]` with try/except + isinstance check
+- **Pydantic Annotated types** for input validation — FastMCP validates before tool entry
+- **ToolError for failures** — never return `{"error": ...}` dicts
+- **Response curation** — `_curate_*()` functions extract minimal fields, target <2-3KB responses
+- **All three transports** — streamable-http (default), sse, stdio via `--transport` CLI flag
+
+### Environment and Config
+
+- **Servers requiring API keys** use `python-dotenv`. `load_dotenv(override=True)` in `__main__.py` before any imports that read env vars. Keys read via `os.environ.get()` in `from_environment()`.
+- **Keyless servers** (DNS) use bare `os.environ.get()` with defaults. No config library.
+- **Do not use python-decouple** — it prioritizes empty shell env vars over `.env` values, which breaks container workflows where keys pass through environment.
+
+### API Key Validation
+
+Two strategies, driven by the underlying client library:
+
+- **Deferred** (httpx wrappers like Shodan): Create client without key, raise on first API call. Server starts and serves /health without credentials.
+- **Fail-fast** (SDK wrappers like vt-py): Validate in `from_environment()`, raise `RuntimeError` if missing. SDK requires key at construction.
+
+### Testing
+
+Four layers in every server:
+1. **Validation types** — `TypeAdapter(AnnotatedType).validate_python()` 
+2. **Curators** — pure function tests, no async or mocks
+3. **Client** — `httpx.MockTransport` or SDK-level mocks
+4. **Tool integration** — `fastmcp.Client(mcp)` with `get_client` patched via `pkgutil.iter_modules()` auto-discovery
+
+### Docker
+
+- `python:3.13-slim`, non-root `appuser`, `read_only: true` in compose
+- Internal port 8000, external ports in 9100 range (see docker-compose.yml)
+- `/health` endpoint on every server for HEALTHCHECK and orchestrator probes
+- `.env` at repo root, keys passed via `environment:` in compose — never baked into images
+
+## Commands (Project-Level)
+
+```bash
+# Start all servers
+docker compose up --build
+
+# Start one server
+docker compose up --build shodan
+
+# Health check
+curl http://localhost:9102/health  # Shodan
+curl http://localhost:9104/health  # DNS
+curl http://localhost:9103/health  # VT
+```
+
+For per-server dev commands (poetry install, test, lint), see each server's CLAUDE.md.
+
+## Working on a Specific Server
+
+```bash
+cd tools/shodan_mcp && poetry install && poetry run pytest tests/ -v
+cd tools/dns-osint-mcp && poetry install && poetry run pytest tests/ -v
+cd tools/vt_mcp && poetry install && poetry run pytest tests/ -v
+```
+
+Each server is a standalone Poetry project. Dependencies, tests, and linting are scoped to that server.
+
+## Adding a New Server
+
+1. Copy the structure from an existing server (VT is the most recent reference)
+2. Follow `docs/MCP_SERVER_TEMPLATE.md` for the full pattern
+3. Add service to `docker-compose.yml` with next available port
+4. Create server-specific CLAUDE.md with commands, architecture, and gotchas
+5. Update this file's Server Inventory table
+
+## Key Documentation
+
+- **Architecture template:** `docs/MCP_SERVER_TEMPLATE.md` — the canonical reference for all patterns
+- **Obsidian vault:** `DevProjects` — PRDs, session logs, implementation phases, and design decisions for each server
+- **Per-server docs:** Each server's `CLAUDE.md` and `README.md`
+
+## Style Rules (All Servers)
+
+- Python >=3.13, type hints on all function signatures
+- Black for formatting, Pylint for linting
+- `%s` lazy formatting in logging calls, not f-strings
+- Tool docstrings are LLM-facing: what it does, when to use it, example inputs, tips
+- Errors raise `ToolError` from `fastmcp.exceptions`
+- Dev dependencies (pytest, black, pylint) never in runtime deps
