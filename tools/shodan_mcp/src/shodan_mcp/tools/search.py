@@ -53,6 +53,7 @@ def _curate_search_results(results: dict, query: str) -> dict:
 
 
 @mcp.tool(
+    name="search",
     annotations={
         "title": "Shodan Search",
         "readOnlyHint": True,
@@ -88,8 +89,8 @@ async def shodan_search(
     - 'vuln:CVE-2017-0144' — EternalBlue vulnerable systems
 
     Best for: Large-scale reconnaissance, vulnerability research, IoT discovery.
-    Tip: Start broad, then narrow with filters. Use shodan_count first for
-    large result sets.
+    Tip: Start broad, then narrow with filters. Check result counts before
+    running full searches to estimate API credit cost.
 
     Args:
         ctx: FastMCP request context (injected automatically).

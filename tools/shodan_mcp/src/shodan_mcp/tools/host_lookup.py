@@ -57,6 +57,7 @@ def _curate_host_info(host_data: dict) -> dict:
 
 
 @mcp.tool(
+    name="host_lookup",
     annotations={
         "title": "Shodan Host Lookup",
         "readOnlyHint": True,

@@ -179,7 +179,7 @@ docker run --rm -e SHODAN_API_KEY=$SHODAN_API_KEY -p 9102:8000 shodan-mcp
 
 ## Available Tools
 
-### 1. `shodan_host_lookup`
+### 1. `host_lookup`
 Look up detailed information about a specific IP address.
 
 **Parameters:**
@@ -192,7 +192,7 @@ Look up detailed information about a specific IP address.
 Look up information for IP 8.8.8.8
 ```
 
-### 2. `shodan_search`
+### 2. `search`
 Search Shodan's database using query filters.
 
 **Parameters:**
@@ -205,13 +205,13 @@ Search Shodan's database using query filters.
 - `product:nginx` - Nginx servers
 - `port:22` - SSH servers
 
-### 3. `shodan_count`
+### 3. `count`
 Get the total count of results for a query without fetching the actual data.
 
 **Parameters:**
 - `query` (required): Shodan search query
 
-### 4. `shodan_info`
+### 4. `info`
 Get information about your Shodan API account (credits, plan, etc.).
 
 **Parameters:** None

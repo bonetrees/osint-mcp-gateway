@@ -3,11 +3,11 @@
 Importing this package registers all @mcp.tool() functions on the shared
 FastMCP instance from server.py.
 
-Available tools:
-    - shodan_host_lookup: Look up comprehensive host information for an IP address
-    - shodan_search: Search Shodan's database with flexible query filters
-    - shodan_count: Count search results without fetching host data
-    - shodan_info: Get Shodan API account information and credits
+Available tools (MCP names — short names without domain prefix):
+    - host_lookup: Look up comprehensive host information for an IP address
+    - search: Search Shodan's database with flexible query filters
+    - count: Count search results without fetching host data
+    - info: Get Shodan API account information and credits
 """
 
 from .host_lookup import shodan_host_lookup

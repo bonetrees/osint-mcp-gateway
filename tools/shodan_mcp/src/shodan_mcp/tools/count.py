@@ -37,6 +37,7 @@ def _curate_count_results(count_data: dict, query: str) -> dict:
 
 
 @mcp.tool(
+    name="count",
     annotations={
         "title": "Shodan Count",
         "readOnlyHint": True,
@@ -48,7 +49,7 @@ async def shodan_count(
     ctx: Context,
     query: Annotated[
         QueryStr,
-        Field(description="Shodan search query (same syntax as shodan_search)"),
+        Field(description="Shodan search query (same syntax as search tool)"),
     ],
 ) -> dict:
     """Get the total count of search results for a Shodan query without fetching actual host data.
@@ -66,12 +67,12 @@ async def shodan_count(
     Example uses: "How many Apache servers exist globally?", "Count of IoT
     devices in Germany", "Scale of CVE-2017-0144 exposure"
 
-    Tip: Always use this before large shodan_search operations to understand
+    Tip: Always check result counts before running full searches to understand
     result scope and plan accordingly.
 
     Args:
         ctx: FastMCP request context (injected automatically).
-        query: Shodan search query (same syntax as shodan_search).
+        query: Shodan search query (same syntax as search tool).
 
     Returns:
         Curated dict with count results.
