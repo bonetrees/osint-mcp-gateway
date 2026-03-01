@@ -11,7 +11,13 @@ import argparse
 import ipaddress
 import sys
 
-from .server import mcp, configure, run_kwargs
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
+# override=True ensures .env values win over empty shell vars
+# In Docker: no .env file exists, so this is a no-op
+
+from .server import mcp, configure, run_kwargs  # noqa: E402
 
 # Importing tools triggers @mcp.tool() registration on the shared mcp instance.
 from . import tools  # noqa: F401  pylint: disable=unused-import
@@ -23,10 +29,10 @@ def main() -> None:
     parser.add_argument(
         "--transport",
         choices=["stdio", "sse", "streamable-http"],
-        default="stdio",
+        default="streamable-http",
         help=(
-            "Transport type: stdio (default, for Claude Desktop), "
-            "sse (legacy HTTP/SSE), or streamable-http (recommended for HTTP)"
+            "Transport type: streamable-http (default, recommended), "
+            "sse (legacy HTTP/SSE), or stdio (for Claude Desktop)"
         ),
     )
     parser.add_argument(

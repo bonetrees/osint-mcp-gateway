@@ -3,6 +3,7 @@
 Uses httpx.MockTransport for deterministic, network-free testing.
 """
 
+import os
 from unittest.mock import patch
 
 import httpx
@@ -258,16 +259,25 @@ class TestFromEnvironment:
     """Tests for ShodanAsyncClient.from_environment()."""
 
     def test_missing_key_returns_client_with_none_key(self):
-        with patch(
-            "shodan_mcp.client.config",
-            side_effect=__import__("decouple").UndefinedValueError("SHODAN_API_KEY"),
-        ):
+        with patch.dict(os.environ, {}, clear=True):
+            client = ShodanAsyncClient.from_environment()
+            assert isinstance(client, ShodanAsyncClient)
+            assert client._api_key is None
+
+    def test_empty_key_returns_client_with_none_key(self):
+        with patch.dict(os.environ, {"SHODAN_API_KEY": ""}, clear=True):
+            client = ShodanAsyncClient.from_environment()
+            assert isinstance(client, ShodanAsyncClient)
+            assert client._api_key is None
+
+    def test_whitespace_key_returns_client_with_none_key(self):
+        with patch.dict(os.environ, {"SHODAN_API_KEY": "  "}, clear=True):
             client = ShodanAsyncClient.from_environment()
             assert isinstance(client, ShodanAsyncClient)
             assert client._api_key is None
 
     def test_valid_key_returns_client(self):
-        with patch("shodan_mcp.client.config", return_value="test-api-key"):
+        with patch.dict(os.environ, {"SHODAN_API_KEY": "test-api-key"}, clear=True):
             client = ShodanAsyncClient.from_environment()
             assert isinstance(client, ShodanAsyncClient)
             assert client._api_key == "test-api-key"
