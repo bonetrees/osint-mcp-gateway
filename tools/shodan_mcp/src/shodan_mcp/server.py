@@ -86,10 +86,10 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
 def get_client(ctx: Context) -> ShodanAsyncClient:
     """Extract the lifespan-managed ShodanAsyncClient from the request context.
 
-    FastMCP 2.x does not yet expose a public accessor for lifespan state,
-    so we read the private ``_lifespan_result`` dict.  All access is
-    isolated here so only this function needs updating when a public API
-    is added.
+    Reads from ``ctx.request_context.lifespan_context`` — not a fully public
+    API but more stable than ``_lifespan_result`` and consistent with the
+    VT and DNS servers.  All access is isolated here so only this function
+    needs updating when FastMCP provides a public accessor.
 
     Args:
         ctx: FastMCP request context injected into tool functions.
@@ -98,13 +98,18 @@ def get_client(ctx: Context) -> ShodanAsyncClient:
         The shared ``ShodanAsyncClient`` instance.
 
     Raises:
-        RuntimeError: If the lifespan result is missing or does not contain
-            a ``"client"`` key (indicates a server configuration error).
+        RuntimeError: If the lifespan context is missing, does not contain
+            a ``"client"`` key, or contains an unexpected type.
     """
-    result = getattr(ctx.fastmcp, "_lifespan_result", None)
-    if result is None or "client" not in result:
+    try:
+        client = ctx.request_context.lifespan_context["client"]
+    except (AttributeError, KeyError) as e:
         raise RuntimeError(
-            "ShodanAsyncClient not found in lifespan state — "
-            "ensure shodan_lifespan is registered on the FastMCP instance"
+            "ShodanAsyncClient not found in lifespan context — "
+            "is the server running with the correct lifespan?"
+        ) from e
+    if not isinstance(client, ShodanAsyncClient):
+        raise RuntimeError(
+            f"Expected ShodanAsyncClient in lifespan context, got {type(client).__name__!r}"
         )
-    return result["client"]
+    return client

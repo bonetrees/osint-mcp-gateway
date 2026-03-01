@@ -11,10 +11,22 @@ import argparse
 import ipaddress
 import sys
 
-from .server import mcp, configure, run_kwargs
+from dotenv import load_dotenv
+
+# Load .env via python-dotenv BEFORE importing server/tools so SHODAN_API_KEY
+# is available at lifespan time.  override=True ensures .env values win
+# over stale or empty shell env vars.  In Docker there is no .env file
+# (only src/ is copied), so this is a no-op and container env vars are
+# used as-is.
+load_dotenv(override=True)
+
+# pylint: disable=wrong-import-position
+from .server import mcp, configure, run_kwargs  # noqa: E402
 
 # Importing tools triggers @mcp.tool() registration on the shared mcp instance.
-from . import tools  # noqa: F401  pylint: disable=unused-import
+from . import tools  # noqa: F401,E402  pylint: disable=unused-import
+
+# pylint: enable=wrong-import-position
 
 
 def main() -> None:
@@ -23,10 +35,10 @@ def main() -> None:
     parser.add_argument(
         "--transport",
         choices=["stdio", "sse", "streamable-http"],
-        default="stdio",
+        default="streamable-http",
         help=(
-            "Transport type: stdio (default, for Claude Desktop), "
-            "sse (legacy HTTP/SSE), or streamable-http (recommended for HTTP)"
+            "Transport type: streamable-http (default, recommended), "
+            "sse (legacy HTTP/SSE), or stdio (for Claude Desktop)"
         ),
     )
     parser.add_argument(

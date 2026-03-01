@@ -8,8 +8,9 @@ underlying ``httpx.AsyncClient`` lifecycle.
 
 from types import TracebackType
 
+import os
+
 import httpx
-from decouple import config, UndefinedValueError
 
 from .logging_config import setup_logging
 
@@ -82,13 +83,11 @@ class ShodanAsyncClient:
         Returns:
             A new ``ShodanAsyncClient`` instance (api_key may be ``None``).
         """
-        try:
-            api_key = config("SHODAN_API_KEY")
-        except UndefinedValueError:
+        api_key = os.environ.get("SHODAN_API_KEY", "").strip() or None
+        if api_key is None:
             logger.warning(
-                "SHODAN_API_KEY not set — client created but API calls will fail"
+                "SHODAN_API_KEY not set or empty — client created but API calls will fail"
             )
-            api_key = None
         return cls(api_key)
 
     async def _request(self, path: str, params: dict | None = None) -> dict:
@@ -107,7 +106,7 @@ class ShodanAsyncClient:
         """
         if self._api_key is None:
             raise ShodanAPIError(
-                "SHODAN_API_KEY environment variable not set. "
+                "SHODAN_API_KEY environment variable not set or empty. "
                 "Get your key from https://account.shodan.io/ and add it to .env"
             )
 
