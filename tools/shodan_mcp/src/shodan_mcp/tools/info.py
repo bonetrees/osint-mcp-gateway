@@ -35,6 +35,7 @@ def _curate_account_info(info: dict) -> dict:
 
 
 @mcp.tool(
+    name="info",
     annotations={
         "title": "Shodan Account Info",
         "readOnlyHint": True,

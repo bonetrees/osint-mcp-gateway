@@ -136,7 +136,7 @@ class TestShodanHostLookup:
             ],
         }
 
-        result = await call_tool(client, "shodan_host_lookup", {"ip": "8.8.8.8"})
+        result = await call_tool(client, "host_lookup", {"ip": "8.8.8.8"})
 
         assert result["ip"] == "8.8.8.8"
         assert result["country"] == "United States"
@@ -156,7 +156,7 @@ class TestShodanHostLookup:
 
         await call_tool(
             client,
-            "shodan_host_lookup",
+            "host_lookup",
             {"ip": "1.1.1.1", "history": True, "minify": True},
         )
 
@@ -166,25 +166,21 @@ class TestShodanHostLookup:
         client, mock = tool_client
         mock.host.side_effect = ShodanAPIError("No information available for that IP.")
 
-        text = await call_tool_expect_error(
-            client, "shodan_host_lookup", {"ip": "8.8.8.8"}
-        )
+        text = await call_tool_expect_error(client, "host_lookup", {"ip": "8.8.8.8"})
 
         assert "Failed to look up host" in text
 
     async def test_invalid_ip_rejected(self, tool_client):
         client, _ = tool_client
 
-        text = await call_tool_expect_error(
-            client, "shodan_host_lookup", {"ip": "not-an-ip"}
-        )
+        text = await call_tool_expect_error(client, "host_lookup", {"ip": "not-an-ip"})
 
         assert "Invalid IPv4 address" in text or "validation" in text.lower()
 
     async def test_missing_ip_rejected(self, tool_client):
         client, _ = tool_client
 
-        text = await call_tool_expect_error(client, "shodan_host_lookup", {})
+        text = await call_tool_expect_error(client, "host_lookup", {})
 
         # FastMCP rejects missing required param
         assert text  # some error text returned
@@ -214,7 +210,7 @@ class TestShodanSearch:
             ],
         }
 
-        result = await call_tool(client, "shodan_search", {"query": "nginx"})
+        result = await call_tool(client, "search", {"query": "nginx"})
 
         assert result["query"] == "nginx"
         assert result["total_results"] == 5000
@@ -226,7 +222,7 @@ class TestShodanSearch:
         client, mock = tool_client
         mock.search.return_value = {"total": 0, "matches": []}
 
-        await call_tool(client, "shodan_search", {"query": "apache"})
+        await call_tool(client, "search", {"query": "apache"})
 
         # Tool calls: client.search(query, limit=limit)
         mock.search.assert_awaited_once_with("apache", limit=10)
@@ -235,7 +231,7 @@ class TestShodanSearch:
         client, mock = tool_client
         mock.search.return_value = {"total": 0, "matches": []}
 
-        await call_tool(client, "shodan_search", {"query": "apache", "limit": 50})
+        await call_tool(client, "search", {"query": "apache", "limit": 50})
 
         mock.search.assert_awaited_once_with("apache", limit=50)
 
@@ -243,14 +239,14 @@ class TestShodanSearch:
         client, mock = tool_client
         mock.search.side_effect = ShodanAPIError("Access denied")
 
-        text = await call_tool_expect_error(client, "shodan_search", {"query": "test"})
+        text = await call_tool_expect_error(client, "search", {"query": "test"})
 
         assert "Failed to search Shodan" in text
 
     async def test_empty_query_rejected(self, tool_client):
         client, _ = tool_client
 
-        text = await call_tool_expect_error(client, "shodan_search", {"query": ""})
+        text = await call_tool_expect_error(client, "search", {"query": ""})
 
         assert "required" in text.lower() or "empty" in text.lower() or text
 
@@ -259,7 +255,7 @@ class TestShodanSearch:
         client, mock = tool_client
         mock.search.return_value = {"total": 0, "matches": []}
 
-        await call_tool(client, "shodan_search", {"query": "test", "limit": 500})
+        await call_tool(client, "search", {"query": "test", "limit": 500})
 
         mock.search.assert_awaited_once_with("test", limit=100)
 
@@ -277,7 +273,7 @@ class TestShodanCount:
             "facets": {"country": [{"value": "US", "count": 5000}]},
         }
 
-        result = await call_tool(client, "shodan_count", {"query": "apache"})
+        result = await call_tool(client, "count", {"query": "apache"})
 
         assert result["query"] == "apache"
         assert result["total_results"] == 12345
@@ -289,14 +285,14 @@ class TestShodanCount:
         client, mock = tool_client
         mock.count.side_effect = ShodanAPIError("Rate limit exceeded")
 
-        text = await call_tool_expect_error(client, "shodan_count", {"query": "test"})
+        text = await call_tool_expect_error(client, "count", {"query": "test"})
 
         assert "Failed to count results" in text
 
     async def test_empty_query_rejected(self, tool_client):
         client, _ = tool_client
 
-        text = await call_tool_expect_error(client, "shodan_count", {"query": ""})
+        text = await call_tool_expect_error(client, "count", {"query": ""})
 
         assert "required" in text.lower() or "empty" in text.lower() or text
 
@@ -319,7 +315,7 @@ class TestShodanInfo:
             "unlocked_left": 100,
         }
 
-        result = await call_tool(client, "shodan_info", {})
+        result = await call_tool(client, "info", {})
 
         assert result["query_credits"] == 100
         assert result["scan_credits"] == 50
@@ -331,6 +327,6 @@ class TestShodanInfo:
         client, mock = tool_client
         mock.info.side_effect = ShodanAPIError("Invalid API key")
 
-        text = await call_tool_expect_error(client, "shodan_info", {})
+        text = await call_tool_expect_error(client, "info", {})
 
         assert "Failed to retrieve account information" in text
