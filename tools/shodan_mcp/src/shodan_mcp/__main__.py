@@ -13,14 +13,20 @@ import sys
 
 from dotenv import load_dotenv
 
+# Load .env via python-dotenv BEFORE importing server/tools so SHODAN_API_KEY
+# is available at lifespan time.  override=True ensures .env values win
+# over stale or empty shell env vars.  In Docker there is no .env file
+# (only src/ is copied), so this is a no-op and container env vars are
+# used as-is.
 load_dotenv(override=True)
-# override=True ensures .env values win over empty shell vars
-# In Docker: no .env file exists, so this is a no-op
 
+# pylint: disable=wrong-import-position
 from .server import mcp, configure, run_kwargs  # noqa: E402
 
 # Importing tools triggers @mcp.tool() registration on the shared mcp instance.
-from . import tools  # noqa: F401  pylint: disable=unused-import
+from . import tools  # noqa: F401,E402  pylint: disable=unused-import
+
+# pylint: enable=wrong-import-position
 
 
 def main() -> None:

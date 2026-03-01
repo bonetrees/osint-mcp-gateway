@@ -105,7 +105,8 @@ def get_client(ctx: Context) -> ShodanAsyncClient:
         client = ctx.request_context.lifespan_context["client"]
     except (AttributeError, KeyError) as e:
         raise RuntimeError(
-            "Shodan client not available. Server may not have started correctly."
+            "ShodanAsyncClient not found in lifespan context — "
+            "is the server running with the correct lifespan?"
         ) from e
     if not isinstance(client, ShodanAsyncClient):
         raise RuntimeError("Expected ShodanAsyncClient in lifespan context")
