@@ -50,6 +50,7 @@ def _curate_bulk_query_result(
 
 
 @mcp.tool(
+    name="bulk_query",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"dns", "bulk", "query"},
 )

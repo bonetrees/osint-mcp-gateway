@@ -85,6 +85,7 @@ def _curate_propagation_result(
 
 
 @mcp.tool(
+    name="propagation_check",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"dns", "propagation", "osint"},
 )

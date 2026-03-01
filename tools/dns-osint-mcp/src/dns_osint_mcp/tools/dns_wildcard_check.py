@@ -58,6 +58,7 @@ def _curate_wildcard_result(  # pylint: disable=too-many-arguments,too-many-posi
 
 
 @mcp.tool(
+    name="wildcard_check",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"dns", "wildcard", "osint"},
 )

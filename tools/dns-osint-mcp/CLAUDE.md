@@ -26,13 +26,13 @@ src/dns_osint_mcp/
 └── tools/
     ├── __init__.py          # Imports all tools (triggers registration)
     ├── _curation_helpers.py # Shared: detect_cdn_pattern, curate_resolver_result
-    ├── dns_query.py         # Single record type lookup
-    ├── dns_reverse_lookup.py # PTR for an IP
-    ├── dns_query_all.py     # All record types concurrently
-    ├── dns_bulk_query.py    # Concurrent queries for many domains
-    ├── dns_bulk_reverse_lookup.py  # Concurrent PTR for IPs
-    ├── dns_propagation_check.py    # Consistency across resolvers
-    └── dns_wildcard_check.py       # Random subdomain probing
+    ├── dns_query.py         # query: single record type lookup
+    ├── dns_reverse_lookup.py # reverse_lookup: PTR for an IP
+    ├── dns_query_all.py     # query_all: all record types concurrently
+    ├── dns_bulk_query.py    # bulk_query: concurrent queries for many domains
+    ├── dns_bulk_reverse_lookup.py  # bulk_reverse_lookup: concurrent PTR for IPs
+    ├── dns_propagation_check.py    # propagation_check: consistency across resolvers
+    └── dns_wildcard_check.py       # wildcard_check: random subdomain probing
 ```
 
 ## Key Patterns
@@ -42,6 +42,7 @@ src/dns_osint_mcp/
 - **Pydantic Annotated types.** `DomainStr`, `IPv4Str`, `RecordTypeStr`, `ResolverTypeStr`, `ClampedWorkers`, `ClampedTestCount`, `DomainList`, `IPList`. FastMCP validates before tool entry.
 - **Errors raise ToolError.** Client raises `DNSQueryError`. Tools catch and raise `ToolError` for tool-level failures. Tools never return top-level `{"error": ...}` payloads instead of raising `ToolError`.
 - **Curated responses.** Data + compact signal flags (`is_consistent`, `has_wildcard`, `cdn_pattern_detected`). No OSINT narrative.
+- **Tool naming.** Each `@mcp.tool()` decorator has an explicit `name=` parameter (e.g. `name="query"`). Python function names stay prefixed (`dns_query`) for code clarity. The gateway adds a `dns_` prefix via `mount(proxy, prefix="dns")`.
 - **Bulk input caps + per-item errors.** `DomainList` and `IPList` capped at 500 entries. Individual items validated per-entry in tool body. Within successful bulk responses, individual results may include an `error` field (partial success, e.g. `error_type: "VALIDATION"` for bad entries), which is distinct from tool-level failures handled via `ToolError`.
 
 ## Adding a Tool
