@@ -106,7 +106,7 @@ class ShodanAsyncClient:
         """
         if self._api_key is None:
             raise ShodanAPIError(
-                "SHODAN_API_KEY environment variable not set. "
+                "SHODAN_API_KEY environment variable not set or empty. "
                 "Get your key from https://account.shodan.io/ and add it to .env"
             )
 
