@@ -89,7 +89,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastmcp (>=2.14.5,<3.0.0)",
     "httpx (>=0.28.0,<1.0.0)",
-    "python-decouple (>=3.8,<4.0)",
+    "python-dotenv (>=1.0.0,<2.0.0)",
 ]
 
 [build-system]
@@ -109,7 +109,7 @@ asyncio_mode = "auto"
 **Key choices:**
 - `fastmcp >=2.14.5` — tool annotations, lifespan pattern, streamable-http transport
 - `httpx` — async HTTP client for REST API wrappers (replace with domain-specific library if not wrapping a REST API, e.g., `dnspython` for DNS)
-- `python-decouple` — reads `.env` files and environment variables without coupling to a specific config format
+- `python-dotenv` — loads `.env` files via `load_dotenv(override=True)` in `__main__.py` before any imports that read env vars. Keys read via `os.environ.get()` in `from_environment()`. Do not use `python-decouple` — it prioritizes empty shell env vars over `.env` values, which breaks container workflows where keys pass through environment. Keyless servers (e.g., DNS) use bare `os.environ.get()` with defaults and need no config library.
 - Dev tools stay in `[tool.poetry.group.dev.dependencies]` — never in runtime dependencies
 - `asyncio_mode = "auto"` — eliminates `@pytest.mark.asyncio` boilerplate
 
@@ -135,7 +135,7 @@ async def service_lifespan(server: FastMCP) -> AsyncIterator[dict]:
 mcp = FastMCP("Service Name", lifespan=service_lifespan)
 ```
 
-**`get_client()` encapsulates private API access.** FastMCP 2.x doesn't expose a public accessor for lifespan state. Isolate the `_lifespan_result` access in one function with validation so only that function needs updating when a public API appears.
+**`get_client()` encapsulates lifespan context access.** Extract the client from `ctx.request_context.lifespan_context["client"]` with try/except and isinstance validation. This isn't a fully public API but is more stable than the internal `_lifespan_result` attribute. All access is isolated in `get_client()` so only that function needs updating when FastMCP provides a public accessor.
 
 **Circular import safety:** `server.py` creates `mcp` and imports `client.py`. Tool modules import `mcp` and `get_client` from `server.py`. `__main__.py` imports `server` first, then `tools` (which triggers registration). The lifespan references the client class but isn't called at import time.
 
@@ -147,11 +147,14 @@ Wrap external APIs in a dedicated async client class. This is the only module th
 
 **Pattern:**
 - Async context manager (`__aenter__`/`__aexit__`) managing the underlying HTTP session
-- `from_environment()` classmethod that reads API keys from env vars
-- Deferred key validation — create the client even without a key, raise on first API call
+- `from_environment()` classmethod that reads API keys via `os.environ.get()`
 - `_transport` parameter for test injection (httpx.MockTransport)
 - Domain-specific error class (e.g., `ShodanAPIError`) with message and status code
 - Individual methods per API endpoint returning parsed dicts
+
+**API key validation — two strategies, driven by the underlying client library:**
+- **Deferred validation** (default for httpx wrappers): Create the client even without a key, raise on first API call. Allows the server to start and serve `/health` without credentials. Use when the HTTP client doesn't require credentials at construction (e.g., Shodan with httpx).
+- **Fail-fast validation** (for SDK wrappers): Validate key presence in `from_environment()` and raise `RuntimeError` if missing or empty. Appropriate when the underlying SDK requires credentials at construction time (e.g., `vt.Client`). In container deployments, a missing key fails immediately with a clear error in logs.
 
 **For non-REST services** (e.g., DNS with `dnspython`): The same pattern applies — wrap the domain library in an async client class with lifespan management. If the library is synchronous, use `anyio.to_thread.run_sync()` to avoid blocking the event loop, but prefer native async libraries when available.
 
