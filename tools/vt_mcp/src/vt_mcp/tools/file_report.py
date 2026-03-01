@@ -69,6 +69,7 @@ def _curate_file_report(raw: dict) -> dict:
 
 
 @mcp.tool(
+    name="file_report",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"virustotal", "file", "hash", "malware"},
 )

@@ -56,6 +56,7 @@ def _curate_domain_report(raw: dict) -> dict:
 
 
 @mcp.tool(
+    name="domain_report",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"virustotal", "domain", "dns"},
 )

@@ -198,30 +198,30 @@ class TestToolMetadata:
         tools = await client.list_tools()
         tool_names = {t.name for t in tools}
         expected = {
-            "vt_file_report",
-            "vt_url_report",
-            "vt_domain_report",
-            "vt_ip_report",
-            "vt_url_scan",
-            "vt_search",
+            "file_report",
+            "url_report",
+            "domain_report",
+            "ip_report",
+            "url_scan",
+            "search",
         }
         assert tool_names == expected
 
     async def test_url_scan_not_readonly(self, tool_client: tuple) -> None:
         client, _ = tool_client
         tools = await client.list_tools()
-        scan_tool = next(t for t in tools if t.name == "vt_url_scan")
+        scan_tool = next(t for t in tools if t.name == "url_scan")
         assert scan_tool.annotations.readOnlyHint is False
 
     async def test_readonly_tools(self, tool_client: tuple) -> None:
         client, _ = tool_client
         tools = await client.list_tools()
         readonly_names = {
-            "vt_file_report",
-            "vt_url_report",
-            "vt_domain_report",
-            "vt_ip_report",
-            "vt_search",
+            "file_report",
+            "url_report",
+            "domain_report",
+            "ip_report",
+            "search",
         }
         for tool in tools:
             if tool.name in readonly_names:
@@ -247,7 +247,7 @@ class TestFileReportTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_file_report",
+            "file_report",
             {"file_hash": "a" * 64},
         )
         assert result["sha256"] == "abc123"
@@ -259,19 +259,19 @@ class TestFileReportTool:
             "NotFoundError", "File not found"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_file_report", {"file_hash": "b" * 64}
+            tool_client, "file_report", {"file_hash": "b" * 64}
         )
         assert "File not found" in error_text
 
     async def test_invalid_hash_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_file_report", {"file_hash": "not-a-hash"}
+            tool_client, "file_report", {"file_hash": "not-a-hash"}
         )
         assert "Invalid file hash" in error_text or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_file_report", {"file_hash": "c" * 64})
+        await call_tool(tool_client, "file_report", {"file_hash": "c" * 64})
         mock.get_file_report.assert_called_once_with("c" * 64)
 
 
@@ -284,7 +284,7 @@ class TestUrlReportTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_url_report",
+            "url_report",
             {"url": "https://example.com"},
         )
         assert result["url"] == "https://example.com"
@@ -296,19 +296,19 @@ class TestUrlReportTool:
             "NotFoundError", "URL not found"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_url_report", {"url": "https://notfound.com"}
+            tool_client, "url_report", {"url": "https://notfound.com"}
         )
         assert "URL not found" in error_text
 
     async def test_invalid_url_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_url_report", {"url": "not-a-url"}
+            tool_client, "url_report", {"url": "not-a-url"}
         )
         assert "Invalid URL" in error_text or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_url_report", {"url": "https://test.com"})
+        await call_tool(tool_client, "url_report", {"url": "https://test.com"})
         mock.get_url_report.assert_called_once_with("https://test.com")
 
 
@@ -321,7 +321,7 @@ class TestDomainReportTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_domain_report",
+            "domain_report",
             {"domain": "example.com"},
         )
         assert result["domain"] == "example.com"
@@ -333,19 +333,19 @@ class TestDomainReportTool:
             "NotFoundError", "Domain not found"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_domain_report", {"domain": "notfound.com"}
+            tool_client, "domain_report", {"domain": "notfound.com"}
         )
         assert "Domain not found" in error_text
 
     async def test_invalid_domain_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_domain_report", {"domain": "not a domain!!!"}
+            tool_client, "domain_report", {"domain": "not a domain!!!"}
         )
         assert "Invalid domain" in error_text or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_domain_report", {"domain": "test.org"})
+        await call_tool(tool_client, "domain_report", {"domain": "test.org"})
         mock.get_domain_report.assert_called_once_with("test.org")
 
 
@@ -358,7 +358,7 @@ class TestIpReportTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_ip_report",
+            "ip_report",
             {"ip": "8.8.8.8"},
         )
         assert result["ip"] == "8.8.8.8"
@@ -370,19 +370,19 @@ class TestIpReportTool:
             "NotFoundError", "IP not found"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_ip_report", {"ip": "1.2.3.4"}
+            tool_client, "ip_report", {"ip": "1.2.3.4"}
         )
         assert "IP not found" in error_text
 
     async def test_invalid_ip_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_ip_report", {"ip": "999.999.999.999"}
+            tool_client, "ip_report", {"ip": "999.999.999.999"}
         )
         assert "Invalid IPv4" in error_text or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_ip_report", {"ip": "4.4.4.4"})
+        await call_tool(tool_client, "ip_report", {"ip": "4.4.4.4"})
         mock.get_ip_report.assert_called_once_with("4.4.4.4")
 
 
@@ -395,7 +395,7 @@ class TestUrlScanTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_url_scan",
+            "url_scan",
             {"url": "https://example.com"},
         )
         assert result["analysis_id"] == "u-analysis-123"
@@ -408,19 +408,19 @@ class TestUrlScanTool:
             "ForbiddenError", "Scan forbidden"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_url_scan", {"url": "https://forbidden.com"}
+            tool_client, "url_scan", {"url": "https://forbidden.com"}
         )
         assert "Scan forbidden" in error_text
 
     async def test_invalid_url_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_url_scan", {"url": "ftp://invalid"}
+            tool_client, "url_scan", {"url": "ftp://invalid"}
         )
         assert "Invalid URL" in error_text or "validation" in error_text.lower()
 
     async def test_client_method_called(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_url_scan", {"url": "https://scan.me"})
+        await call_tool(tool_client, "url_scan", {"url": "https://scan.me"})
         mock.scan_url.assert_called_once_with("https://scan.me")
 
 
@@ -433,7 +433,7 @@ class TestSearchTool:
     async def test_happy_path(self, tool_client: tuple) -> None:
         result = await call_tool(
             tool_client,
-            "vt_search",
+            "search",
             {"query": "type:peexe positives:10+"},
         )
         assert result["total_results"] == 1
@@ -445,17 +445,17 @@ class TestSearchTool:
             "ForbiddenError", "Premium feature"
         )
         error_text = await call_tool_expect_error(
-            tool_client, "vt_search", {"query": "tag:ransomware"}
+            tool_client, "search", {"query": "tag:ransomware"}
         )
         assert "Premium feature" in error_text
 
     async def test_empty_query_rejected(self, tool_client: tuple) -> None:
         error_text = await call_tool_expect_error(
-            tool_client, "vt_search", {"query": "   "}
+            tool_client, "search", {"query": "   "}
         )
         assert "empty" in error_text.lower() or "validation" in error_text.lower()
 
     async def test_client_method_called_with_limit(self, tool_client: tuple) -> None:
         _, mock = tool_client
-        await call_tool(tool_client, "vt_search", {"query": "test", "limit": 25})
+        await call_tool(tool_client, "search", {"query": "test", "limit": 25})
         mock.search.assert_called_once_with("test", limit=25)

@@ -183,7 +183,7 @@ docker run --rm -e VT_API_KEY=$VT_API_KEY -p 127.0.0.1:9103:8000 virustotal-mcp
 
 ## Available Tools
 
-### 1. `vt_file_report`
+### 1. `file_report`
 Look up a file on VirusTotal by hash and return a detection summary.
 
 **Parameters:**
@@ -193,7 +193,7 @@ Look up a file on VirusTotal by hash and return a detection summary.
 - "Check if this SHA-256 hash is malicious: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 - "Look up this MD5 on VirusTotal: 44d88612fea8a8f36de82e1278abb02f"
 
-### 2. `vt_url_report`
+### 2. `url_report`
 Look up a URL on VirusTotal and return a detection summary.
 
 **Parameters:**
@@ -203,7 +203,7 @@ Look up a URL on VirusTotal and return a detection summary.
 - "Is this URL malicious? https://example.com/suspicious-page"
 - "Check this URL on VirusTotal: http://example.com"
 
-### 3. `vt_domain_report`
+### 3. `domain_report`
 Look up a domain on VirusTotal and return reputation and DNS info.
 
 **Parameters:**
@@ -213,7 +213,7 @@ Look up a domain on VirusTotal and return reputation and DNS info.
 - "What's the VirusTotal reputation for example.com?"
 - "Show me DNS records and threat info for suspicious-domain.xyz"
 
-### 4. `vt_ip_report`
+### 4. `ip_report`
 Look up an IP address on VirusTotal and return reputation and network info.
 
 **Parameters:**
@@ -223,18 +223,18 @@ Look up an IP address on VirusTotal and return reputation and network info.
 - "Check the reputation of 8.8.8.8 on VirusTotal"
 - "What does VirusTotal know about IP 192.168.1.1?"
 
-### 5. `vt_url_scan`
+### 5. `url_scan`
 Submit a URL to VirusTotal for scanning (write operation).
 
 **Parameters:**
 - `url` (required): URL to submit for scanning
 
-**Note:** This is non-blocking — it returns an analysis ID immediately. Use `vt_url_report` later to check results.
+**Note:** This is non-blocking — it returns an analysis ID immediately. Check the URL report later to see results.
 
 **Example queries:**
 - "Submit https://example.com for a fresh VirusTotal scan"
 
-### 6. `vt_search`
+### 6. `search`
 Search VirusTotal Intelligence with rich query syntax (premium feature).
 
 **Parameters:**

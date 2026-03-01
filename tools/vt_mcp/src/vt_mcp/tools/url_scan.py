@@ -31,6 +31,7 @@ def _curate_scan_result(raw: dict, submitted_url: str) -> dict:
 
 
 @mcp.tool(
+    name="url_scan",
     annotations={"readOnlyHint": False, "openWorldHint": True},
     tags={"virustotal", "url", "scan"},
 )
@@ -46,7 +47,7 @@ async def vt_url_scan(
     Use this tool when you want to trigger a fresh scan of a URL. This is
     a **write operation** — the URL is sent to VirusTotal for analysis.
     The scan is **non-blocking**: it returns an analysis ID immediately.
-    Use ``vt_url_report`` later to check the results.
+    Check the URL report after a few minutes to see scan results.
 
     Examples:
         - Submit a newly discovered suspicious URL for analysis
@@ -54,7 +55,7 @@ async def vt_url_scan(
 
     Tips:
         - This does NOT wait for scan completion — results are not immediate
-        - Check results later with ``vt_url_report`` using the original URL
+        - Check for an existing report before submitting a scan to avoid unnecessary API usage
         - Free API tier: 4 requests/minute limit applies
     """
     client = get_client(ctx)

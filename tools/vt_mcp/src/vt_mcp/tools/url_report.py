@@ -59,6 +59,7 @@ def _curate_url_report(raw: dict) -> dict:
 
 
 @mcp.tool(
+    name="url_report",
     annotations={"readOnlyHint": True, "openWorldHint": True},
     tags={"virustotal", "url", "phishing"},
 )
@@ -82,7 +83,7 @@ async def vt_url_report(
     Tips:
         - Include the full URL with scheme (https://example.com/path)
         - `threat_names` lists vendor-specific detection labels
-        - Use `vt_url_scan` to submit a URL for fresh analysis
+        - Submit a URL for fresh analysis using the URL scan tool
     """
     client = get_client(ctx)
     try:
