@@ -65,7 +65,7 @@ src/osint_gateway/
 - Access health state via `get_health_monitor(ctx)` from `gateway.py`
 - `list_backends`: calls `gateway.get_tools()` (server-side API, returns `dict[str, Tool]`), filters by prefix to build per-backend tool lists, overlays health status
 - `gateway_status`: reads HealthMonitor state, derives overall status (healthy/degraded/all_down)
-- Both return dicts — FastMCP serializes to JSON. No ToolError (always succeed).
+- Both return dicts — FastMCP serializes to JSON. Designed as read-only status helpers, but gateway misconfiguration (missing lifespan context) can still surface as errors.
 - Annotations: `readOnlyHint=True`, `openWorldHint=False`
 - Note: `FastMCP.get_tools()` is the server-side method; `Client.list_tools()` is client-side
 

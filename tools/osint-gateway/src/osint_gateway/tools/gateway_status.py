@@ -41,6 +41,7 @@ async def gateway_status(ctx: Context) -> dict:
         overall = "all_down"
 
     # Build per-backend details with display names
+    down_names = []
     backends = {}
     for key, state in health_state.items():
         backends[key] = {
@@ -49,9 +50,19 @@ async def gateway_status(ctx: Context) -> dict:
             "last_check": state["last_check"],
             "last_error": state["last_error"],
         }
+        if state["status"] != "up":
+            down_names.append(key)
+
+    # Build summary consistent with overall status
+    if overall == "healthy":
+        summary = "all healthy"
+    elif overall == "all_down":
+        summary = f"all down: {', '.join(down_names)}"
+    else:
+        summary = f"degraded: {', '.join(down_names)} down"
 
     return {
         "status": overall,
-        "summary": monitor.summary,
+        "summary": summary,
         "backends": backends,
     }
