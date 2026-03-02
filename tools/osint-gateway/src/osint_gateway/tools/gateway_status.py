@@ -18,9 +18,10 @@ from ..gateway import gateway, get_health_monitor
 async def gateway_status(ctx: Context) -> dict:
     """Check the health status of all OSINT backend services.
 
-    Returns the current status of each backend (up/down), when it was last
-    checked, and any error details. Use this to diagnose tool failures or
-    verify service availability before starting an investigation.
+    Returns the current status of each backend (unknown, up, or down),
+    when it was last checked, and any error details. Use this to diagnose
+    tool failures or verify service availability before starting an
+    investigation.
 
     Health checks run automatically every 60 seconds. This tool returns
     the most recent check results without triggering a new check.
