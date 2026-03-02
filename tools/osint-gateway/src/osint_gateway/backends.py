@@ -36,7 +36,7 @@ def get_health_url(backend_key: str) -> str:
     Replaces the /mcp path suffix with /health.
     Falls back to appending /health if /mcp isn't found.
     """
-    mcp_url = BACKENDS[backend_key]["url"]
-    if mcp_url.endswith("/mcp"):
-        return mcp_url[:-4] + "/health"
-    return mcp_url.rstrip("/") + "/health"
+    normalized = BACKENDS[backend_key]["url"].rstrip("/")
+    if normalized.endswith("/mcp"):
+        return normalized[:-4] + "/health"
+    return normalized + "/health"
