@@ -179,13 +179,14 @@ class TestStateTransitions:
         monitor = HealthMonitor(interval=0)
         monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
         health_logger = logging.getLogger("osint-gateway.health")
+        original_propagate = health_logger.propagate
         health_logger.propagate = True
         try:
             with caplog.at_level(logging.INFO, logger="osint-gateway.health"):
                 await monitor._check_all()
             assert any("initial status UP" in msg for msg in caplog.messages)
         finally:
-            health_logger.propagate = False
+            health_logger.propagate = original_propagate
 
     async def test_transition_logged_at_warning(self, caplog) -> None:
         monitor = HealthMonitor(interval=0)
@@ -196,18 +197,20 @@ class TestStateTransitions:
         await monitor._client.aclose()
         monitor._client = httpx.AsyncClient(transport=_make_transport(_error_handler))
         health_logger = logging.getLogger("osint-gateway.health")
+        original_propagate = health_logger.propagate
         health_logger.propagate = True
         try:
             with caplog.at_level(logging.WARNING, logger="osint-gateway.health"):
                 await monitor._check_all()
             assert any("DOWN" in msg for msg in caplog.messages)
         finally:
-            health_logger.propagate = False
+            health_logger.propagate = original_propagate
 
     async def test_no_log_when_status_unchanged(self, caplog) -> None:
         monitor = HealthMonitor(interval=0)
         monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
         health_logger = logging.getLogger("osint-gateway.health")
+        original_propagate = health_logger.propagate
         health_logger.propagate = True
         try:
             await monitor._check_all()  # unknown → up (INFO)
@@ -218,7 +221,7 @@ class TestStateTransitions:
             transition_msgs = [m for m in caplog.messages if "→" in m or "initial" in m]
             assert len(transition_msgs) == 0
         finally:
-            health_logger.propagate = False
+            health_logger.propagate = original_propagate
 
 
 # ── State is Read-Only Copy ────────────────────────────────────────
@@ -237,36 +240,73 @@ class TestStateIsolation:
 # ── Start / Stop Lifecycle ─────────────────────────────────────────
 
 
+def _mock_async_client(handler=_ok_handler):
+    """Return a factory that replaces httpx.AsyncClient with a mock-transport version."""
+    original_cls = httpx.AsyncClient
+
+    def factory(**kw):
+        kw["transport"] = _make_transport(handler)
+        return original_cls(**kw)
+
+    return factory
+
+
 class TestLifecycle:
     """Verify start/stop behavior."""
 
-    async def test_start_runs_initial_check(self) -> None:
+    async def test_start_runs_initial_check(self, monkeypatch) -> None:
+        monkeypatch.setattr(httpx, "AsyncClient", _mock_async_client())
         monitor = HealthMonitor(interval=0)
-        monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
-        # Bypass start() to avoid it creating a new client
-        await monitor._check_all()
+        await monitor.start()
         assert monitor.state["shodan"]["status"] == "up"
+        await monitor.stop()
 
-    async def test_interval_zero_no_task(self) -> None:
+    async def test_interval_zero_no_task(self, monkeypatch) -> None:
+        monkeypatch.setattr(httpx, "AsyncClient", _mock_async_client())
         monitor = HealthMonitor(interval=0)
-        monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
-        await monitor._check_all()
+        await monitor.start()
         assert monitor._task is None
+        await monitor.stop()
 
-    async def test_stop_cancels_task(self) -> None:
+    async def test_start_idempotent(self, monkeypatch) -> None:
+        call_count = 0
+        original_cls = httpx.AsyncClient
+
+        def counting_client(**kw):
+            nonlocal call_count
+            call_count += 1
+            kw["transport"] = _make_transport(_ok_handler)
+            return original_cls(**kw)
+
+        monkeypatch.setattr(httpx, "AsyncClient", counting_client)
+        monitor = HealthMonitor(interval=0)
+        await monitor.start()
+        await monitor.start()  # second call should be no-op
+        assert call_count == 1
+        await monitor.stop()
+
+    async def test_stop_cancels_task(self, monkeypatch) -> None:
+        monkeypatch.setattr(httpx, "AsyncClient", _mock_async_client())
         monitor = HealthMonitor(interval=3600)
-        monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
-        await monitor._check_all()
-        monitor._task = asyncio.create_task(monitor._loop())
+        await monitor.start()
+        assert monitor._task is not None
         assert not monitor._task.done()
         await monitor.stop()
-        assert monitor._task.done()
+        # stop() sets _task = None after cancellation
+        assert monitor._task is None
 
-    async def test_stop_closes_client(self) -> None:
+    async def test_stop_clears_client(self, monkeypatch) -> None:
+        monkeypatch.setattr(httpx, "AsyncClient", _mock_async_client())
         monitor = HealthMonitor(interval=0)
-        monitor._client = httpx.AsyncClient(transport=_make_transport(_ok_handler))
+        await monitor.start()
+        assert monitor._client is not None
         await monitor.stop()
-        assert monitor._client.is_closed
+        assert monitor._client is None
+
+    async def test_check_without_client_raises(self) -> None:
+        monitor = HealthMonitor(interval=0)
+        with pytest.raises(RuntimeError, match="call start\\(\\) first"):
+            await monitor._check_all()
 
 
 # ── Mixed Backend States ───────────────────────────────────────────
@@ -276,14 +316,11 @@ class TestMixedState:
     """Verify behavior when some backends are up and some are down."""
 
     async def test_degraded_summary(self) -> None:
-        """One backend down, others up."""
-        call_count = 0
+        """One backend down, others up — route on URL for determinism."""
 
         def mixed_handler(request: httpx.Request) -> httpx.Response:
-            nonlocal call_count
-            call_count += 1
-            # First request fails, rest succeed
-            if call_count == 1:
+            # Fail shodan, pass others
+            if "shodan" in str(request.url):
                 return httpx.Response(500)
             return httpx.Response(200, json={"status": "ok"})
 
@@ -292,3 +329,6 @@ class TestMixedState:
         await monitor._check_all()
         assert monitor.all_healthy is False
         assert "degraded" in monitor.summary
+        assert monitor.state["shodan"]["status"] == "down"
+        assert monitor.state["dns"]["status"] == "up"
+        assert monitor.state["vt"]["status"] == "up"

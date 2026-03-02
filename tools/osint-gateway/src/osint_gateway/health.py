@@ -38,7 +38,9 @@ class HealthMonitor:
             }
 
     async def start(self) -> None:
-        """Start the health check loop."""
+        """Start the health check loop. No-op if already running."""
+        if self._client is not None:
+            return
         self._client = httpx.AsyncClient(timeout=self._timeout)
         # Run initial check immediately
         await self._check_all()
@@ -57,8 +59,11 @@ class HealthMonitor:
                 await self._task
             except asyncio.CancelledError:
                 pass
+            finally:
+                self._task = None
         if self._client:
             await self._client.aclose()
+            self._client = None
         logger.info("Health monitor stopped")
 
     @property
@@ -92,6 +97,10 @@ class HealthMonitor:
 
     async def _check_one(self, key: str) -> None:
         """Check a single backend's health endpoint."""
+        if self._client is None:
+            raise RuntimeError(
+                "HealthMonitor client not initialized; call start() first"
+            )
         url = get_health_url(key)
         now = datetime.now(timezone.utc).isoformat()
         previous_status = self._state[key]["status"]
@@ -110,7 +119,9 @@ class HealthMonitor:
         except httpx.TimeoutException:
             new_status = "down"
             error = "Timeout"
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        except (  # pylint: disable=broad-exception-caught
+            Exception
+        ) as exc:  # noqa: BLE001
             new_status = "down"
             error = str(exc)
 
