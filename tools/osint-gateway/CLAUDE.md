@@ -15,7 +15,7 @@ poetry run pytest tests/ -v
 poetry run black src/ tests/ --check
 poetry run pylint src/osint_gateway/
 
-# Run (once Phase 3 is complete)
+# Run
 poetry run python -m osint_gateway --transport streamable-http --port 9000
 ```
 

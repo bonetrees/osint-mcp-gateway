@@ -43,7 +43,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--health-interval",
         type=int,
         default=60,
-        help="Health check interval in seconds, 0 to disable (default: 60)",
+        help="Health check interval in seconds, 0 to disable periodic checks (default: 60)",
     )
     return parser.parse_args(argv)
 
