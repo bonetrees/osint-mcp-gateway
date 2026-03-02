@@ -46,22 +46,33 @@ def get_health_monitor(ctx) -> HealthMonitor:
     health state without direct module coupling.
     """
     try:
-        return ctx.request_context.lifespan_context["health_monitor"]
+        monitor = ctx.request_context.lifespan_context["health_monitor"]
     except (AttributeError, KeyError) as exc:
-        raise RuntimeError("Health monitor not available") from exc
+        raise RuntimeError(
+            "HealthMonitor not found in lifespan context — "
+            "is the gateway running with gateway_lifespan configured?"
+        ) from exc
+    if not isinstance(monitor, HealthMonitor):
+        raise RuntimeError(
+            "HealthMonitor not found in lifespan context — "
+            f"got {type(monitor).__name__!r} instead"
+        )
+    return monitor
 
 
 # Transport configuration — populated by configure(), consumed by __main__.py
-run_kwargs: dict = {}
+run_kwargs: dict[str, str | int] = {}
 
 
 def configure(
-    host: str = "0.0.0.0",
-    port: int = 9000,
+    host: str | None = None,
+    port: int | None = None,
     health_interval: int = 60,
 ) -> None:
-    """Set host/port/health interval for HTTP transports."""
+    """Set host/port for HTTP transports and health interval for all transports."""
     global _health_interval  # pylint: disable=global-statement
-    run_kwargs["host"] = host
-    run_kwargs["port"] = port
+    if host is not None:
+        run_kwargs["host"] = host
+    if port is not None:
+        run_kwargs["port"] = port
     _health_interval = health_interval

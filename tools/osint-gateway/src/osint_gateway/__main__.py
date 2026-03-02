@@ -7,6 +7,7 @@ Usage:
 """
 
 import argparse
+import ipaddress
 import sys
 
 from .logging_config import setup_logging
@@ -52,14 +53,6 @@ def main(argv: list[str] | None = None) -> None:
     """Run the OSINT Gateway."""
     args = parse_args(argv)
 
-    # Security warning for non-loopback host
-    if args.host not in ("127.0.0.1", "localhost", "::1"):
-        logger.warning(
-            "Binding to %s — the gateway will be accessible on all interfaces",
-            args.host,
-        )
-
-    # Import gateway and configure before importing tools
     # Deferred import — gateway triggers module-level mount loop
     from .gateway import (  # pylint: disable=import-outside-toplevel
         configure,
@@ -67,22 +60,41 @@ def main(argv: list[str] | None = None) -> None:
         run_kwargs,
     )
 
-    configure(
-        host=args.host,
-        port=args.port,
-        health_interval=args.health_interval,
-    )
+    if args.transport == "stdio":
+        logger.info("Starting OSINT Gateway with stdio transport...")
+        configure(health_interval=args.health_interval)
+    else:
+        # Security warning for non-loopback host
+        def _is_loopback(host: str) -> bool:
+            if host == "localhost":
+                return True
+            try:
+                return ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                return False
+
+        if not _is_loopback(args.host):
+            logger.warning(
+                "Binding to %s — the gateway will be accessible on all interfaces",
+                args.host,
+            )
+
+        logger.info(
+            "Starting OSINT Gateway (transport=%s, port=%s, health_interval=%ss)",
+            args.transport,
+            args.port,
+            args.health_interval,
+        )
+
+        configure(
+            host=args.host,
+            port=args.port,
+            health_interval=args.health_interval,
+        )
 
     # Import tools package to trigger local tool registration (Phase 4)
     from . import (  # pylint: disable=import-outside-toplevel,unused-import
         tools,  # noqa: F401
-    )
-
-    logger.info(
-        "Starting OSINT Gateway (transport=%s, port=%s, health_interval=%ss)",
-        args.transport,
-        args.port,
-        args.health_interval,
     )
 
     gateway.run(transport=args.transport, **run_kwargs)
