@@ -30,9 +30,9 @@ src/osint_gateway/
 ├── gateway.py             # FastMCP instance + composition + lifespan
 ├── __main__.py            # CLI entrypoint (argparse: transport, host, port, health-interval)
 └── tools/
-    ├── __init__.py         # (Phase 4) Tool registration
-    ├── list_backends.py    # (Phase 4) Enumerate backends + tools
-    └── gateway_status.py   # (Phase 4) Health state for Claude
+    ├── __init__.py         # Imports local tools (triggers registration)
+    ├── list_backends.py    # Introspection: backends + tools overview
+    └── gateway_status.py   # Diagnostics: per-backend health state
 ```
 
 ## Key Patterns
@@ -60,11 +60,20 @@ src/osint_gateway/
 - `get_health_monitor(ctx)` extracts from `ctx.request_context.lifespan_context["health_monitor"]`
 - `configure(host, port, health_interval)` sets `run_kwargs` and `_health_interval` before `run()`
 
+### Local Tools (`tools/`)
+- Registered directly on the `gateway` FastMCP instance (not proxied)
+- Access health state via `get_health_monitor(ctx)` from `gateway.py`
+- `list_backends`: calls `gateway.get_tools()` (server-side API, returns `dict[str, Tool]`), filters by prefix to build per-backend tool lists, overlays health status
+- `gateway_status`: reads HealthMonitor state, derives overall status (healthy/degraded/all_down)
+- Both return dicts — FastMCP serializes to JSON. No ToolError (always succeed).
+- Annotations: `readOnlyHint=True`, `openWorldHint=False`
+- Note: `FastMCP.get_tools()` is the server-side method; `Client.list_tools()` is client-side
+
 ### CLI (`__main__.py`)
 - argparse: `--transport` (streamable-http), `--host` (0.0.0.0), `--port` (9000), `--health-interval` (60)
 - Deferred imports: `gateway` imported inside `main()` to control module-level mount logging
 - Security warning logged when host is not loopback
-- `tools` package imported for side-effect registration (Phase 4)
+- `tools` package imported for side-effect registration
 
 ### Testing
 - `httpx.MockTransport` with handler functions for health check simulation
@@ -79,7 +88,7 @@ src/osint_gateway/
 | 1 — Scaffold | Complete | #35 |
 | 2 — Health Monitor | Complete | #36 |
 | 3 — Gateway Composition + CLI | Complete | — |
-| 4 — Local Tools | Not Started | — |
+| 4 — Local Tools | Complete | — |
 | 5 — Tests | Not Started | — |
 | 6 — Docker + Docs | Not Started | — |
 
