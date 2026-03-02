@@ -75,7 +75,8 @@ def main(argv: list[str] | None = None) -> None:
 
         if not _is_loopback(args.host):
             logger.warning(
-                "Binding to %s — the gateway will be reachable from other machines on the network (non-loopback address)",
+                "Binding to %s — the gateway will be accessible"
+                " from other machines on the network",
                 args.host,
             )
 
