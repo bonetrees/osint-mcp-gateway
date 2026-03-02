@@ -27,8 +27,8 @@ src/osint_gateway/
 ├── logging_config.py      # Centralized logging (GATEWAY_LOG_LEVEL env var)
 ├── backends.py            # BACKENDS dict — single source of truth for topology
 ├── health.py              # HealthMonitor — async background health checks
-├── gateway.py             # (Phase 3) FastMCP instance + composition
-├── __main__.py            # (Phase 3) CLI entrypoint
+├── gateway.py             # FastMCP instance + composition + lifespan
+├── __main__.py            # CLI entrypoint (argparse: transport, host, port, health-interval)
 └── tools/
     ├── __init__.py         # (Phase 4) Tool registration
     ├── list_backends.py    # (Phase 4) Enumerate backends + tools
@@ -53,6 +53,19 @@ src/osint_gateway/
 - Properties: `state` (read-only copy), `all_healthy`, `summary`
 - `interval=0` disables periodic loop (used in tests)
 
+### Gateway Composition (`gateway.py`)
+- `FastMCP("OSINT Gateway")` with `gateway_lifespan` managing HealthMonitor lifecycle
+- Module-level mount loop: `FastMCP.as_proxy(url)` + `mount(proxy, prefix=key)` for each backend
+- `as_proxy()` is lazy — no connection at mount time, safe for degraded startup
+- `get_health_monitor(ctx)` extracts from `ctx.request_context.lifespan_context["health_monitor"]`
+- `configure(host, port, health_interval)` sets `run_kwargs` and `_health_interval` before `run()`
+
+### CLI (`__main__.py`)
+- argparse: `--transport` (streamable-http), `--host` (0.0.0.0), `--port` (9000), `--health-interval` (60)
+- Deferred imports: `gateway` imported inside `main()` to control module-level mount logging
+- Security warning logged when host is not loopback
+- `tools` package imported for side-effect registration (Phase 4)
+
 ### Testing
 - `httpx.MockTransport` with handler functions for health check simulation
 - `monkeypatch` on `httpx.AsyncClient` for lifecycle tests that exercise `start()`/`stop()`
@@ -65,7 +78,7 @@ src/osint_gateway/
 |-------|--------|----|
 | 1 — Scaffold | Complete | #35 |
 | 2 — Health Monitor | Complete | #36 |
-| 3 — Gateway Composition + CLI | In Progress | — |
+| 3 — Gateway Composition + CLI | Complete | — |
 | 4 — Local Tools | Not Started | — |
 | 5 — Tests | Not Started | — |
 | 6 — Docker + Docs | Not Started | — |
