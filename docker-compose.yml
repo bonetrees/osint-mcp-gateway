@@ -31,10 +31,19 @@ services:
     restart: unless-stopped
     read_only: true
 
-  # Future tools will follow the same pattern:
-  # - Unique external port (9XXX range)
-  # - Standard internal port (8000)
-  # - Environment variables for configuration
-  # - Build from tools/[tool-name] directory
-
-# Uncomment services as tools are containerized
+  # OSINT Gateway — aggregates all backends
+  osint-gateway:
+    build: ./tools/osint-gateway
+    ports:
+      - "127.0.0.1:9000:8000"
+    environment:
+      - GATEWAY_LOG_LEVEL=INFO
+      - SHODAN_MCP_URL=http://shodan:8000/mcp
+      - DNS_MCP_URL=http://dns-osint:8000/mcp
+      - VT_MCP_URL=http://virustotal:8000/mcp
+    depends_on:
+      - shodan
+      - dns-osint
+      - virustotal
+    restart: unless-stopped
+    read_only: true
