@@ -97,7 +97,7 @@ src/osint_gateway/
 - **Dockerfile** follows the `dns-osint-mcp` pattern: multi-stage build, `python:3.13-slim`, non-root `appuser`
 - **Internal port 8000** — compose maps externally to 9000. `__main__.py` defaults to 9000 for local dev; Docker overrides via CMD
 - **`read_only: true`** in compose for security
-- **HEALTHCHECK** uses `urllib.request.urlopen('http://localhost:8000/health')` — FastMCP auto-exposes `/health` on streamable-http
+- **HEALTHCHECK** uses `urllib.request.urlopen('http://localhost:8000/health')` — `/health` registered via `@gateway.custom_route` in `gateway.py`
 
 ```bash
 # Full stack
