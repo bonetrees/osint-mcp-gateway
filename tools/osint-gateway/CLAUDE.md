@@ -79,7 +79,7 @@ src/osint_gateway/
 - `httpx.MockTransport` with handler functions for health check simulation
 - `monkeypatch` on `httpx.AsyncClient` for lifecycle tests that exercise `start()`/`stop()`
 - `caplog` + temporary `propagate=True` for log assertion (save/restore original value)
-- 26 tests across 8 classes
+- 40 tests: 26 health (8 classes) + 14 gateway (4 classes)
 
 ## Implementation Status
 
@@ -89,7 +89,7 @@ src/osint_gateway/
 | 2 — Health Monitor | Complete | #36 |
 | 3 — Gateway Composition + CLI | Complete | — |
 | 4 — Local Tools | Complete | — |
-| 5 — Tests | Not Started | — |
+| 5 — Tests | Complete | — |
 | 6 — Docker + Docs | Not Started | — |
 
 ## Gotchas
