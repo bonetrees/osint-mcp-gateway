@@ -12,9 +12,9 @@ import httpx
 import pytest_asyncio
 from fastmcp import Client, FastMCP
 
+import osint_gateway.gateway as _gateway_mod
 import osint_gateway.tools  # noqa: F401  # side-effect: registers local tools
 from osint_gateway.gateway import gateway
-from osint_gateway.health import HealthMonitor
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -48,35 +48,39 @@ def _mixed_handler(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"status": "ok"})
 
 
-def _make_monitor(handler) -> HealthMonitor:
-    """Create HealthMonitor with pre-configured mock transport (interval=0)."""
-    monitor = HealthMonitor(interval=0)
-    monitor._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return monitor
-
-
 @asynccontextmanager
 async def _run_with_monitor(handler):
-    """Pre-set gateway lifespan result with a test monitor, yield Client.
+    """Run gateway with mocked HTTP transport, yield Client.
 
-    Bypasses the real gateway_lifespan by pre-setting _lifespan_result
-    so _lifespan_manager takes the fast path (no backend connections).
-    Resets lifespan cache after the client session ends.
+    Drives the real gateway_lifespan while intercepting all
+    httpx.AsyncClient instances with a MockTransport.  Health-check
+    URLs are dispatched to *handler*; every other URL gets a fast
+    ConnectError so proxy MCP handshakes never hang.  Sets
+    health_interval=0 to disable the background health-check loop.
     """
-    monitor = _make_monitor(handler)
-    await monitor._check_all()
+    original_cls = httpx.AsyncClient
 
-    original_result = gateway._lifespan_result
-    original_result_set = gateway._lifespan_result_set
-    gateway._lifespan_result = {"health_monitor": monitor}
-    gateway._lifespan_result_set = True
-    try:
-        async with Client(gateway) as client:
-            yield client
-    finally:
-        gateway._lifespan_result = original_result
-        gateway._lifespan_result_set = original_result_set
-        await monitor._client.aclose()
+    def _health_only_handler(request: httpx.Request) -> httpx.Response:
+        if "/health" in str(request.url):
+            return handler(request)
+        raise httpx.ConnectError("Test mock: backend not available")
+
+    def patched_client(**kwargs):
+        kwargs["transport"] = httpx.MockTransport(_health_only_handler)
+        return original_cls(**kwargs)
+
+    with (
+        patch.object(httpx, "AsyncClient", patched_client),
+        patch.object(_gateway_mod, "_health_interval", 0),
+    ):
+        try:
+            async with Client(gateway) as client:
+                yield client
+        finally:
+            # _lifespan_manager cleanup is outside its try/finally,
+            # so task cancellation skips it — reset manually.
+            gateway._lifespan_result_set = False
+            gateway._lifespan_result = None
 
 
 # ── Fixtures ─────────────────────────────────────────────────────────
@@ -238,7 +242,7 @@ class TestGetToolsUnreachable:
     async def test_unreachable_backends_silently_excluded(self, gateway_client) -> None:
         tools = await gateway_client.list_tools()
         names = {t.name for t in tools}
-        # Proxy backends point at docker-compose URLs — unreachable in tests
+        # Mock transport returns non-MCP responses — proxy tools excluded
         for prefix in ("shodan_", "dns_", "vt_"):
             assert not any(n.startswith(prefix) for n in names)
 
