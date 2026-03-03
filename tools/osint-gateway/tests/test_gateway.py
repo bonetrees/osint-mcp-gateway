@@ -242,7 +242,7 @@ class TestGetToolsUnreachable:
     async def test_unreachable_backends_silently_excluded(self, gateway_client) -> None:
         tools = await gateway_client.list_tools()
         names = {t.name for t in tools}
-        # Mock transport returns non-MCP responses — proxy tools excluded
+        # Mock transport raises ConnectError for non-health URLs — proxy tools excluded
         for prefix in ("shodan_", "dns_", "vt_"):
             assert not any(n.startswith(prefix) for n in names)
 
