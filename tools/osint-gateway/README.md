@@ -142,6 +142,7 @@ Internal port 8000 (compose maps to external 9000). Health check via `/health`.
 docker build -t osint-gateway tools/osint-gateway/
 
 # Run standalone (backends must be reachable)
+# On Linux, add: --add-host=host.docker.internal:host-gateway
 docker run -p 9000:8000 \
   -e SHODAN_MCP_URL=http://host.docker.internal:9102/mcp \
   -e DNS_MCP_URL=http://host.docker.internal:9104/mcp \
