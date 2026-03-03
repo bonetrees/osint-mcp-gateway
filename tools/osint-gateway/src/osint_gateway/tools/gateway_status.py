@@ -23,8 +23,9 @@ async def gateway_status(ctx: Context) -> dict:
     tool failures or verify service availability before starting an
     investigation.
 
-    Health checks run automatically every 60 seconds. This tool returns
-    the most recent check results without triggering a new check.
+    Health checks run automatically at a configurable interval (default
+    60 seconds). This tool returns the most recent check results without
+    triggering a new check.
     """
     monitor = get_health_monitor(ctx)
     health_state = monitor.state
