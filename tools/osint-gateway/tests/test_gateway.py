@@ -1,0 +1,261 @@
+"""Tests for gateway composition wiring, local tools, and unreachable backends.
+
+Verifies tool namespacing, routing, gateway_status/list_backends responses,
+and that unreachable backends are silently excluded from tool listings.
+"""
+
+import json
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+import pytest_asyncio
+from fastmcp import Client, FastMCP
+
+import osint_gateway.tools  # noqa: F401  # side-effect: registers local tools
+from osint_gateway.gateway import gateway
+from osint_gateway.health import HealthMonitor
+
+
+# ── Helpers ──────────────────────────────────────────────────────────
+
+
+def create_mock_backend(name: str, tool_name: str) -> FastMCP:
+    """Minimal FastMCP server with one dummy tool for composition tests."""
+    server = FastMCP(name)
+
+    @server.tool(name=tool_name)
+    async def dummy_tool() -> dict:
+        return {"source": name}
+
+    return server
+
+
+def _ok_handler(request: httpx.Request) -> httpx.Response:
+    """Return 200 for all requests."""
+    return httpx.Response(200, json={"status": "ok"})
+
+
+def _error_handler(request: httpx.Request) -> httpx.Response:
+    """Return 500 for all requests."""
+    return httpx.Response(500, json={"status": "error"})
+
+
+def _mixed_handler(request: httpx.Request) -> httpx.Response:
+    """Return 500 for shodan, 200 for others."""
+    if "shodan" in str(request.url):
+        return httpx.Response(500)
+    return httpx.Response(200, json={"status": "ok"})
+
+
+def _make_monitor(handler) -> HealthMonitor:
+    """Create HealthMonitor with pre-configured mock transport (interval=0)."""
+    monitor = HealthMonitor(interval=0)
+    monitor._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return monitor
+
+
+@asynccontextmanager
+async def _run_with_monitor(handler):
+    """Pre-set gateway lifespan result with a test monitor, yield Client.
+
+    Bypasses the real gateway_lifespan by pre-setting _lifespan_result
+    so _lifespan_manager takes the fast path (no backend connections).
+    Resets lifespan cache after the client session ends.
+    """
+    monitor = _make_monitor(handler)
+    await monitor._check_all()
+
+    original_result = gateway._lifespan_result
+    original_result_set = gateway._lifespan_result_set
+    gateway._lifespan_result = {"health_monitor": monitor}
+    gateway._lifespan_result_set = True
+    try:
+        async with Client(gateway) as client:
+            yield client
+    finally:
+        gateway._lifespan_result = original_result
+        gateway._lifespan_result_set = original_result_set
+        await monitor._client.aclose()
+
+
+# ── Fixtures ─────────────────────────────────────────────────────────
+
+
+@pytest_asyncio.fixture()
+async def composition_client():
+    """Fresh test gateway with 3 mock backends mounted."""
+    test_gw = FastMCP("Test Gateway")
+    test_gw.mount(create_mock_backend("Shodan", "host_lookup"), prefix="shodan")
+    test_gw.mount(create_mock_backend("DNS OSINT", "query"), prefix="dns")
+    test_gw.mount(create_mock_backend("VirusTotal", "file_report"), prefix="vt")
+    async with Client(test_gw) as client:
+        yield client
+
+
+@pytest_asyncio.fixture()
+async def gateway_client():
+    """Module-level gateway with all-healthy mock monitor."""
+    async with _run_with_monitor(_ok_handler) as client:
+        yield client
+
+
+# ── Category A: Composition Tests ────────────────────────────────────
+
+
+class TestComposition:
+    """Verify tool namespacing and routing with mock backends."""
+
+    async def test_list_tools_returns_namespaced_names(
+        self, composition_client
+    ) -> None:
+        tools = await composition_client.list_tools()
+        names = {t.name for t in tools}
+        assert "shodan_host_lookup" in names
+        assert "dns_query" in names
+        assert "vt_file_report" in names
+
+    async def test_tool_count_matches_backends(self, composition_client) -> None:
+        tools = await composition_client.list_tools()
+        assert len(tools) == 3
+
+    async def test_call_tool_routes_to_correct_backend(
+        self, composition_client
+    ) -> None:
+        result = await composition_client.call_tool("shodan_host_lookup", {})
+        data = json.loads(result.content[0].text)
+        assert data["source"] == "Shodan"
+
+    async def test_response_passes_through_intact(self, composition_client) -> None:
+        for tool_name, expected_source in [
+            ("shodan_host_lookup", "Shodan"),
+            ("dns_query", "DNS OSINT"),
+            ("vt_file_report", "VirusTotal"),
+        ]:
+            result = await composition_client.call_tool(tool_name, {})
+            data = json.loads(result.content[0].text)
+            assert data["source"] == expected_source
+
+
+# ── Category B: Gateway Status Tests ────────────────────────────────
+
+
+class TestGatewayStatus:
+    """Verify gateway_status tool responses with various health states."""
+
+    async def test_all_healthy(self, gateway_client) -> None:
+        result = await gateway_client.call_tool("gateway_status", {})
+        data = json.loads(result.content[0].text)
+        assert data["status"] == "healthy"
+        assert data["summary"] == "all healthy"
+
+    async def test_response_structure(self, gateway_client) -> None:
+        result = await gateway_client.call_tool("gateway_status", {})
+        data = json.loads(result.content[0].text)
+        assert set(data.keys()) == {"status", "summary", "backends"}
+        for key in ("shodan", "dns", "vt"):
+            backend = data["backends"][key]
+            assert set(backend.keys()) == {
+                "status",
+                "display_name",
+                "last_check",
+                "last_error",
+            }
+
+    async def test_all_down(self) -> None:
+        async with _run_with_monitor(_error_handler) as client:
+            result = await client.call_tool("gateway_status", {})
+            data = json.loads(result.content[0].text)
+            assert data["status"] == "all_down"
+
+    async def test_degraded(self) -> None:
+        async with _run_with_monitor(_mixed_handler) as client:
+            result = await client.call_tool("gateway_status", {})
+            data = json.loads(result.content[0].text)
+            assert data["status"] == "degraded"
+
+
+# ── Category B: List Backends Tests ──────────────────────────────────
+
+
+class TestListBackends:
+    """Verify list_backends tool responses."""
+
+    async def test_response_structure(self, gateway_client) -> None:
+        result = await gateway_client.call_tool("list_backends", {})
+        data = json.loads(result.content[0].text)
+        assert set(data.keys()) == {
+            "gateway_version",
+            "backend_count",
+            "total_tools",
+            "backends",
+        }
+        for key in ("shodan", "dns", "vt"):
+            backend = data["backends"][key]
+            assert set(backend.keys()) == {
+                "display_name",
+                "description",
+                "status",
+                "tools",
+            }
+
+    async def test_backend_count(self, gateway_client) -> None:
+        result = await gateway_client.call_tool("list_backends", {})
+        data = json.loads(result.content[0].text)
+        assert data["backend_count"] == 3
+
+    async def test_tools_filtered_by_prefix(self, gateway_client) -> None:
+        # Get real Tool objects so FastMCP's call_tool dispatch works
+        real_tools = await gateway.get_tools()
+        mock_tools = dict(real_tools)
+        # Add fake backend tools — only keys matter for filtering
+        for name in (
+            "shodan_host_lookup",
+            "shodan_search",
+            "dns_query",
+            "vt_file_report",
+        ):
+            mock_tools[name] = MagicMock(enabled=True)
+        mock_get_tools = AsyncMock(return_value=mock_tools)
+        with patch.object(gateway, "get_tools", mock_get_tools):
+            result = await gateway_client.call_tool("list_backends", {})
+        data = json.loads(result.content[0].text)
+        assert data["backends"]["shodan"]["tools"] == [
+            "shodan_host_lookup",
+            "shodan_search",
+        ]
+        assert data["backends"]["dns"]["tools"] == ["dns_query"]
+        assert data["backends"]["vt"]["tools"] == ["vt_file_report"]
+        assert data["total_tools"] == 4
+
+
+# ── Category B: Unreachable Backend Tests ────────────────────────────
+
+
+class TestGetToolsUnreachable:
+    """Verify behavior when proxy backends are unreachable."""
+
+    async def test_unreachable_backends_silently_excluded(self, gateway_client) -> None:
+        tools = await gateway_client.list_tools()
+        names = {t.name for t in tools}
+        # Proxy backends point at docker-compose URLs — unreachable in tests
+        for prefix in ("shodan_", "dns_", "vt_"):
+            assert not any(n.startswith(prefix) for n in names)
+
+    async def test_local_tools_always_present(self, gateway_client) -> None:
+        tools = await gateway_client.list_tools()
+        names = {t.name for t in tools}
+        assert "list_backends" in names
+        assert "gateway_status" in names
+
+    async def test_list_backends_with_unreachable_shows_zero_backend_tools(
+        self, gateway_client
+    ) -> None:
+        result = await gateway_client.call_tool("list_backends", {})
+        data = json.loads(result.content[0].text)
+        assert data["total_tools"] == 0
+        # All 3 backends still listed with health status
+        assert len(data["backends"]) == 3
+        for key in ("shodan", "dns", "vt"):
+            assert data["backends"][key]["status"] == "up"
+            assert data["backends"][key]["tools"] == []
