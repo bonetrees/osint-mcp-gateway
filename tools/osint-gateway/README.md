@@ -18,6 +18,27 @@ curl http://localhost:9000/health
 
 The gateway is available at `http://localhost:9000/mcp` with all 19 tools.
 
+### Claude Desktop
+
+With the gateway running via Docker Compose, add to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "osint-gateway": {
+      "command": "/usr/local/bin/npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:9000/mcp"
+      ]
+    }
+  }
+}
+```
+
+`mcp-remote` bridges stdio (Claude Desktop) to streamable-http (gateway). All 19 tools appear as a single server.
+
 ### Local Development
 
 ```bash
