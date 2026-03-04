@@ -90,7 +90,28 @@ src/osint_gateway/
 | 3 — Gateway Composition + CLI | Complete | — |
 | 4 — Local Tools | Complete | — |
 | 5 — Tests | Complete | — |
-| 6 — Docker + Docs | Not Started | — |
+| 6 — Docker + Docs | Complete | — |
+
+## Docker
+
+- **Dockerfile** follows the `dns-osint-mcp` pattern: multi-stage build, `python:3.13-slim`, non-root `appuser`
+- **Internal port 8000** — compose maps externally to 9000. `__main__.py` defaults to 9000 for local dev; Docker overrides via CMD
+- **`read_only: true`** in compose for security
+- **HEALTHCHECK** uses `urllib.request.urlopen('http://localhost:8000/health')` — `/health` registered via `@gateway.custom_route` in `gateway.py`
+
+```bash
+# Full stack
+docker compose up --build
+
+# Gateway only (backends must be running)
+docker compose up --build osint-gateway
+
+# Health check
+curl http://localhost:9000/health
+
+# Build image standalone
+docker build -t osint-gateway tools/osint-gateway/
+```
 
 ## Gotchas
 

@@ -8,6 +8,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from .backends import BACKENDS
 from .health import HealthMonitor
@@ -32,6 +34,13 @@ async def gateway_lifespan(
 
 
 gateway = FastMCP("OSINT Gateway", lifespan=gateway_lifespan)
+
+
+@gateway.custom_route("/health", methods=["GET"])
+async def health_check(_request: Request) -> JSONResponse:
+    """Liveness probe for Docker and orchestrators."""
+    return JSONResponse({"status": "ok", "server": "osint-gateway"})
+
 
 # Mount backend proxies — as_proxy() is lazy, no connection at mount time
 for _key, _config in BACKENDS.items():
