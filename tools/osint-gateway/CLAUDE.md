@@ -55,6 +55,7 @@ src/osint_gateway/
 
 ### Gateway Composition (`gateway.py`)
 - `FastMCP("OSINT Gateway")` with `gateway_lifespan` managing HealthMonitor lifecycle
+- `/health` route via `@gateway.custom_route("/health")` — FastMCP does NOT auto-expose this
 - Module-level mount loop: `FastMCP.as_proxy(url)` + `mount(proxy, prefix=key)` for each backend
 - `as_proxy()` is lazy — no connection at mount time, safe for degraded startup
 - `get_health_monitor(ctx)` extracts from `ctx.request_context.lifespan_context["health_monitor"]`
@@ -87,10 +88,10 @@ src/osint_gateway/
 |-------|--------|----|
 | 1 — Scaffold | Complete | #35 |
 | 2 — Health Monitor | Complete | #36 |
-| 3 — Gateway Composition + CLI | Complete | — |
-| 4 — Local Tools | Complete | — |
-| 5 — Tests | Complete | — |
-| 6 — Docker + Docs | Complete | — |
+| 3 — Gateway Composition + CLI | Complete | #37 |
+| 4 — Local Tools | Complete | #38 |
+| 5 — Tests | Complete | #39 |
+| 6 — Docker + Docs | Complete | #40 |
 
 ## Docker
 

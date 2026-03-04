@@ -16,7 +16,9 @@ Monorepo for OSINT and threat intelligence MCP servers. Each server is independe
 │   │   └── CLAUDE.md                  # Server-specific patterns and gotchas
 │   ├── dns-osint-mcp/                 # DNS recon — no API key required
 │   │   └── CLAUDE.md
-│   └── vt_mcp/                        # VirusTotal — file/URL/domain/IP intel
+│   ├── vt_mcp/                        # VirusTotal — file/URL/domain/IP intel
+│   │   └── CLAUDE.md
+│   └── osint-gateway/                 # Gateway — aggregates all backends
 │       └── CLAUDE.md
 └── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY)
 ```
@@ -30,6 +32,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | Shodan | `shodan_mcp` | v0.4.0 — mature, 90 tests | 4 | 9102 | `SHODAN_API_KEY` |
 | DNS OSINT | `dns_osint_mcp` | v0.2.0 — mature, tested | 7 | 9104 | None |
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
+| **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 19 (2 local + 17 proxied) | 9000 | None |
 
 **Not started:** WHOIS, URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
@@ -86,6 +89,7 @@ docker compose up --build
 docker compose up --build shodan
 
 # Health check
+curl http://localhost:9000/health  # Gateway
 curl http://localhost:9102/health  # Shodan
 curl http://localhost:9104/health  # DNS
 curl http://localhost:9103/health  # VT
@@ -99,6 +103,7 @@ For per-server dev commands (poetry install, test, lint), see each server's CLAU
 cd tools/shodan_mcp && poetry install && poetry run pytest tests/ -v
 cd tools/dns-osint-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/vt_mcp && poetry install && poetry run pytest tests/ -v
+cd tools/osint-gateway && poetry install && poetry run pytest tests/ -v
 ```
 
 Each server is a standalone Poetry project. Dependencies, tests, and linting are scoped to that server.
