@@ -406,7 +406,7 @@ CLAUDE.md
 
 Backend servers in the shared `docker-compose.yml` follow these conventions:
 
-- **External ports:** 9100 range (e.g., Shodan `9102:8000`, VT `9103:8000`, DNS `9104:8000`). Internal port is always `8000`.
+- **External ports:** Localhost-bound, 9100 range (e.g., Shodan `127.0.0.1:9102:8000`, VT `127.0.0.1:9103:8000`, DNS `127.0.0.1:9104:8000`). Internal port is always `8000`. Localhost binding prevents external access — these servers have no built-in authentication.
 - **`read_only: true`** — filesystem is read-only in production
 - **API keys:** Passed via `environment:` from host env or `.env` file. Never baked into the image.
 - **`restart: unless-stopped`** — auto-restart on failure
