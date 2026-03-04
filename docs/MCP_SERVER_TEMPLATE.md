@@ -152,7 +152,7 @@ mcp = FastMCP("Service Name", lifespan=service_lifespan)
 ```python
 run_kwargs: dict[str, str | int] = {}
 
-def configure(host: str = "127.0.0.1", port: int = 8000):
+def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
     run_kwargs["host"] = host
     run_kwargs["port"] = port
 ```

@@ -6,7 +6,7 @@ MCP server providing Claude with Shodan API access for IP lookups, service disco
 
 - `poetry install` — install dependencies
 - `poetry run python -m shodan_mcp` — run server (streamable HTTP, default)
-- `poetry run python -m shodan_mcp --transport sse --port 8002` — run server (SSE, legacy)
+- `poetry run python -m shodan_mcp --transport sse --port 8000` — run server (SSE, legacy)
 - `poetry run python -m shodan_mcp --transport stdio` — run server (stdio, Claude Desktop)
 - `poetry run black src/` — format code
 - `poetry run pylint src/` — lint code
