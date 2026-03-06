@@ -17,6 +17,7 @@ Every MCP server in this project is a self-contained, independently deployable s
 - **Async throughout.** MCP servers handle concurrent tool calls. Blocking the event loop breaks this. All I/O must be async.
 - **Validate early, fail clearly.** Bad inputs should never reach business logic. Errors should tell the caller what went wrong and how to fix it.
 - **Curate responses.** Raw API responses waste context window. Extract and rename fields into a consistent, minimal shape that LLMs can reason about.
+- **Gateway-composable by default.** Backend servers are designed to be mounted behind the OSINT Gateway via `FastMCP.as_proxy()`. This means short, unprefixed tool names (the gateway adds the domain prefix), no hardcoded tool name cross-references in docstrings, and clean response shapes that need no gateway-level transformation. See "Tool Naming for Gateway Composition" below.
 
 ---
 
@@ -32,6 +33,8 @@ Support all three transports through a CLI flag:
 
 All transports use the same FastMCP instance and registered tools. No branching, no separate server implementations.
 
+**Default port:** `8000` for development and as the Docker internal port. Docker-compose maps to the 9100 range externally (e.g., `9102:8000`). The `--port` CLI flag defaults to `8000`.
+
 **Security:** When binding to non-loopback addresses, warn that the HTTP transport has no built-in authentication. API credentials are exposed to anyone who can reach the server.
 
 ---
@@ -45,8 +48,10 @@ project-name/
 ├── CLAUDE.md                  # Claude Code project context (see below)
 ├── .claude/settings.json      # Pre-approved Claude Code commands
 ├── .claudeignore              # Exclude from Claude Code context
+├── .dockerignore              # Exclude from Docker build context
 ├── .env.example               # Template for required environment variables
 ├── .gitignore
+├── Dockerfile                 # Multi-stage build (see Docker section)
 ├── pyproject.toml             # PEP 621 metadata, Poetry build, dev dependencies
 ├── README.md                  # User-facing setup and usage documentation
 ├── src/
@@ -59,13 +64,16 @@ project-name/
 │       ├── logging_config.py  # Centralized stdlib logging setup
 │       └── tools/
 │           ├── __init__.py    # Imports all tool modules (triggers @mcp.tool() registration)
+│           ├── _curation_helpers.py  # Shared curation logic (optional, see below)
 │           ├── tool_one.py    # One tool per file: decorated function + _curate_*()
 │           └── tool_two.py
 └── tests/
     ├── __init__.py
+    ├── conftest.py               # Shared fixtures (optional, see Testing Strategy)
     ├── test_validation_types.py  # Pydantic TypeAdapter tests
     ├── test_curators.py          # Pure function tests for _curate_*()
     ├── test_client.py            # Async client with httpx.MockTransport
+    ├── test_health.py            # Health endpoint (Starlette TestClient)
     └── test_tools.py             # Integration: FastMCP Client(mcp) + mock client
 ```
 
@@ -139,6 +147,16 @@ mcp = FastMCP("Service Name", lifespan=service_lifespan)
 
 **Circular import safety:** `server.py` creates `mcp` and imports `client.py`. Tool modules import `mcp` and `get_client` from `server.py`. `__main__.py` imports `server` first, then `tools` (which triggers registration). The lifespan references the client class but isn't called at import time.
 
+**`run_kwargs` pattern:** Use a module-level dict that `configure()` populates and `__main__.py` unpacks into `mcp.run()`. Transport selection stays in `__main__.py` where CLI args live. Don't use a function that returns a dict — the module-level dict is simpler and keeps all transport logic in one place.
+
+```python
+run_kwargs: dict[str, str | int] = {}
+
+def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
+    run_kwargs["host"] = host
+    run_kwargs["port"] = port
+```
+
 ---
 
 ## API Client (`client.py`)
@@ -185,7 +203,42 @@ ClampedLimit = Annotated[int, AfterValidator(clamp_limit)]
 
 Each tool file contains one `@mcp.tool()` decorated async function and one private `_curate_*()` function.
 
-**Structure:**
+### Tool Naming for Gateway Composition
+
+Backend tools use short, unprefixed action names as their MCP-facing name. The OSINT Gateway adds the domain prefix when it mounts the server via `FastMCP.as_proxy()` with `prefix=`.
+
+**Convention:** Set an explicit `name=` parameter on every `@mcp.tool()` decorator. The MCP-facing name should be the clearest short action name for what the tool does. The Python function name can retain the domain prefix for internal readability.
+
+```python
+# MCP-facing name: "host_lookup"
+# Gateway-facing name (after mount with prefix="shodan"): "shodan_host_lookup"
+@mcp.tool(
+    name="host_lookup",
+    annotations={"title": "Host Lookup", "readOnlyHint": True, "openWorldHint": True},
+    tags={"shodan", "reconnaissance"},
+)
+async def shodan_host_lookup(ctx: Context, ip: Annotated[IPv4Str, Field(...)]) -> dict:
+```
+
+**Why `name=` is explicit, not derived:** FastMCP derives the MCP tool name from the Python function name by default. Without `name=`, a function called `shodan_host_lookup` becomes MCP tool `shodan_host_lookup`, which the gateway would namespace to `shodan_shodan_host_lookup`. The explicit `name=` breaks this coupling.
+
+**Collision safety:** Short names like `search` may appear in multiple backends. At the gateway level, the prefix disambiguates (`shodan_search`, `vt_search`). In standalone mode, the implicit context of "I'm connected to the Shodan server" makes `search` clear. Prefer specific names (`ip_report`) over generic ones (`lookup`) when possible, but common verbs are fine.
+
+### Docstring Cross-Reference Policy
+
+Tool docstrings must not reference sibling tools by MCP name, because the name differs between standalone and gateway contexts. Describe the **workflow intent** instead.
+
+```python
+# BAD — name-dependent, breaks when standalone ("count") vs gateway ("shodan_count")
+"""Use `shodan_count` before `shodan_search` to check result volume."""
+
+# GOOD — describes intent, works in any context
+"""Check result counts before running full searches to estimate API credit cost."""
+```
+
+This produces better LLM-facing guidance regardless of gateway composition — it tells Claude *what to do* rather than *what to call*.
+
+### Structure
 ```python
 from ..server import mcp, get_client
 from ..validation_types import IPv4Str
@@ -196,6 +249,7 @@ def _curate_result(raw: dict) -> dict:
     ...
 
 @mcp.tool(
+    name="tool_action",
     annotations={"title": "Tool Title", "readOnlyHint": True, "openWorldHint": True},
     tags={"service", "category"},
 )
@@ -215,7 +269,7 @@ async def tool_name(ctx: Context, param: Annotated[IPv4Str, Field(...)]) -> dict
 **Tool docstrings are LLM-facing.** They appear in MCP tool discovery. Write them for an LLM that's deciding which tool to call:
 - Lead with what the tool does and what it returns
 - List concrete use cases and example queries
-- Include tips (e.g., "use shodan_count before large searches")
+- Include workflow tips that describe intent, not tool names (see Docstring Cross-Reference Policy above)
 - Don't duplicate the parameter descriptions — those come from `Field(description=...)`
 
 **Tool annotations:**
@@ -229,6 +283,8 @@ async def tool_name(ctx: Context, param: Annotated[IPv4Str, Field(...)]) -> dict
 - Rename cryptic API field names to readable ones
 - Truncate large fields (e.g., banners to 200 chars)
 - Keep response shapes consistent across tools in the same server
+
+**Shared curation helpers (`tools/_curation_helpers.py`):** When 2+ tools share extraction or formatting logic (e.g., timestamp formatting, detection stat extraction, CDN pattern detection), factor it into a private `_curation_helpers.py` module in the `tools/` directory. This module is not imported in `tools/__init__.py` (it doesn't register tools), helpers remain pure functions (no async, no context, no side effects), and they're tested alongside other curators in `test_curators.py`. Not every server needs this — Shodan has no shared helpers across its 4 tools, and that's fine. Use when needed, not by default.
 
 **Error handling:**
 - Catch domain-specific errors and raise `ToolError` with a human-readable message
@@ -260,7 +316,7 @@ def setup_logging(name: str = "service-mcp") -> logging.Logger:
 
 ## Testing Strategy
 
-Four test layers, each with a specific purpose:
+Five test layers, each with a specific purpose:
 
 ### 1. Validation Types (`test_validation_types.py`)
 Test Pydantic types via `TypeAdapter.validate_python()` — simulates exactly how FastMCP validates inputs. Cover valid inputs, boundary values, rejection cases, and error messages.
@@ -276,7 +332,84 @@ Test the full MCP pipeline using `fastmcp.Client(mcp)` with a mock client. This 
 
 **Dynamic mock patching:** Use `pkgutil.iter_modules()` to discover tool submodules and patch `get_client` in each one automatically. New tools get test coverage without updating the fixture.
 
+### 5. Health Endpoint (`test_health.py`)
+Test the `/health` HTTP endpoint using Starlette's `TestClient` against the FastMCP ASGI app. Verify: 200 response with status field, correct content type. Lightweight — typically just a few assertions — but catches regressions in the health route that the Docker HEALTHCHECK depends on.
+
 **For non-REST servers:** Replace `httpx.MockTransport` in layer 3 with appropriate mocks for the domain library (e.g., mock DNS resolvers).
+
+**Shared fixtures (`tests/conftest.py`):** Use `conftest.py` for shared pytest fixtures when the server has 3+ tools with similar mock response shapes, the mock client fixture is used across multiple test files, or sample response dicts are large enough to clutter individual test files. Centralise realistic sample responses (e.g., `sample_file_report`), mock client factories, and mock SDK objects here. For smaller servers, inline fixtures in individual test files are fine.
+
+---
+
+## Docker
+
+Every server ships with a `Dockerfile` and `.dockerignore`. Containers are the primary deployment target — the template's cloud-deployable-by-default principle means Docker patterns are as important as code patterns.
+
+### Multi-Stage Build
+
+Use a multi-stage build so Poetry is never installed in the runtime image:
+
+```dockerfile
+FROM python:3.13-slim AS builder
+WORKDIR /app
+RUN pip install "poetry>=2.0,<3.0" poetry-plugin-export
+COPY pyproject.toml poetry.lock* ./
+RUN poetry export -f requirements.txt --output requirements.txt --without dev
+
+FROM python:3.13-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src
+RUN useradd --create-home --shell /bin/bash appuser
+COPY --from=builder /app/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/ src/
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+CMD ["python", "-m", "package_name", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+**Why multi-stage:** `poetry.lock` is the single source of truth for pinned versions. No manual `requirements.txt` regeneration after dependency changes. The builder stage is discarded — Poetry and its plugins never appear in the runtime image.
+
+### Container Conventions
+
+- **Base image:** `python:3.13-slim` — matches the `requires-python` constraint
+- **Non-root user:** `appuser` — never run as root in production
+- **Environment:** `PYTHONDONTWRITEBYTECODE=1` (no `.pyc` files), `PYTHONUNBUFFERED=1` (immediate log output), `PYTHONPATH=/app/src` (package importable without editable install)
+- **Only copy `src/`** — never tests, `.env`, poetry config, or dev tooling. No `pip install .` in the runtime stage — `PYTHONPATH=/app/src` makes the package importable without an editable install or `pyproject.toml` in the image.
+- **Internal port:** `8000` — the canonical default, matching `--port` CLI default
+- **CMD, not ENTRYPOINT:** `CMD` can be overridden by `docker run` arguments without `--entrypoint`. More flexible for debugging and local development.
+- **HEALTHCHECK:** Use stdlib `urllib.request` to hit `/health` — no extra dependencies. 30s interval, 5s timeout, 10s start period, 3 retries.
+
+### `.dockerignore`
+
+```
+.git
+.env
+.env.*
+__pycache__
+*.pyc
+tests/
+.venv/
+dist/
+build/
+*.egg-info/
+.claude/
+.claudeignore
+CLAUDE.md
+```
+
+### Docker Compose Conventions
+
+Backend servers in the shared `docker-compose.yml` follow these conventions:
+
+- **External ports:** Localhost-bound, 9100 range (e.g., Shodan `127.0.0.1:9102:8000`, VT `127.0.0.1:9103:8000`, DNS `127.0.0.1:9104:8000`). Internal port is always `8000`. Localhost binding prevents external access — these servers have no built-in authentication.
+- **`read_only: true`** — filesystem is read-only in production
+- **API keys:** Passed via `environment:` from host env or `.env` file. Never baked into the image.
+- **`restart: unless-stopped`** — auto-restart on failure
 
 ---
 
@@ -330,7 +463,9 @@ These are patterns found in earlier servers that the template explicitly correct
 - **f-strings in logging calls.** Use `%s` lazy formatting.
 - **Dev tools in runtime dependencies.** pytest, black, pylint belong in dev dependencies only.
 - **stdio-only transport.** Servers must support HTTP for cloud deployment.
+- **Missing `name=` on `@mcp.tool()`.** Without an explicit short name, the gateway doubles the prefix (`shodan_shodan_host_lookup`). Always set `name=` to the short action name.
 - **`[tool.poetry]` metadata format.** Use PEP 621 `[project]` — it's the standard, and other build tools can read it.
+- **Hardcoded tool name cross-references in docstrings.** Names change between standalone (`count`) and gateway (`shodan_count`) contexts. Describe the workflow intent instead. See Docstring Cross-Reference Policy.
 
 ---
 
@@ -339,7 +474,7 @@ These are patterns found in earlier servers that the template explicitly correct
 1. Create `src/package_name/tools/new_tool.py`
 2. Import `mcp`, `get_client` from `..server` and validation types from `..validation_types`
 3. Write `_curate_new_result(raw: dict) -> dict`
-4. Write `@mcp.tool()` decorated async function with `Annotated` params, `ToolError` error handling, and an LLM-optimized docstring
+4. Write `@mcp.tool(name="short_action")` decorated async function with `Annotated` params, `ToolError` error handling, and an LLM-optimized docstring (no hardcoded tool name cross-references)
 5. Add import to `tools/__init__.py` and `__all__`
 6. Add corresponding client method to `client.py` if needed
 7. Add tests: curator in `test_curators.py`, integration in `test_tools.py` (auto-discovered by fixture)

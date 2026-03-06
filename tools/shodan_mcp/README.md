@@ -45,13 +45,13 @@ poetry run python -m shodan_mcp
 #### Streamable HTTP Transport (Recommended for HTTP)
 Best for containerization, remote access, or gateway integration:
 ```bash
-poetry run python -m shodan_mcp --transport streamable-http --port 8002
+poetry run python -m shodan_mcp --transport streamable-http --port 8000
 ```
 
 #### SSE Transport (Legacy)
 Preserved for backward compatibility with older MCP clients:
 ```bash
-poetry run python -m shodan_mcp --transport sse --port 8002
+poetry run python -m shodan_mcp --transport sse --port 8000
 ```
 
 ### Connecting to Claude Desktop
@@ -83,7 +83,7 @@ Find your Poetry path with: `which poetry`
 **Step 1:** Start the server in a separate terminal:
 ```bash
 cd /path/to/your/shodan_mcp
-poetry run python -m shodan_mcp --transport streamable-http --port 8002
+poetry run python -m shodan_mcp --transport streamable-http --port 8000
 ```
 
 **Step 2:** Fix npm permissions (if needed):
@@ -100,7 +100,7 @@ sudo chown -R $(id -u):$(id -g) "$HOME/.npm"
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8002/mcp"
+        "http://127.0.0.1:8000/mcp"
       ]
     }
   }
@@ -117,7 +117,7 @@ For older MCP clients that don't support streamable HTTP:
 
 **Step 1:** Start the SSE server:
 ```bash
-poetry run python -m shodan_mcp --transport sse --port 8002
+poetry run python -m shodan_mcp --transport sse --port 8000
 ```
 
 **Step 2:** Configure Claude Desktop:
@@ -129,7 +129,7 @@ poetry run python -m shodan_mcp --transport sse --port 8002
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8002/sse"
+        "http://127.0.0.1:8000/sse"
       ]
     }
   }

@@ -8,7 +8,7 @@ Monorepo for OSINT and threat intelligence MCP servers. Each server is independe
 ├── CLAUDE.md                          # This file — project-level context
 ├── docs/
 │   ├── MCP_SERVER_TEMPLATE.md         # Canonical architecture template
-│   ├── DEPLOYMENT.md                  # Docker and Cloud Run deployment guide
+│   ├── GATEWAY_TEMPLATE.md            # Gateway-specific architecture template
 │   └── PROJECT_VISION.md             # "Vibe Investigate" concept
 ├── docker-compose.yml                 # All servers, localhost-bound ports
 ├── tools/

@@ -69,7 +69,7 @@ async def health_check(_request: Request) -> JSONResponse:
 run_kwargs: dict[str, str | int] = {}
 
 
-def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
+def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Store host and port for passing to mcp.run() at startup.
 
     Must be called before mcp.run(). FastMCP 2.x no longer accepts
@@ -77,7 +77,7 @@ def configure(host: str = "127.0.0.1", port: int = 8002) -> None:
 
     Args:
         host: Bind address (default: 127.0.0.1 — localhost only).
-        port: Bind port (default: 8002).
+        port: Bind port (default: 8000).
     """
     run_kwargs["host"] = host
     run_kwargs["port"] = port

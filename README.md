@@ -29,8 +29,8 @@ docker-compose.yml Local orchestration
 ## Documentation
 
 - **[PROJECT_VISION.md](docs/PROJECT_VISION.md)** - What we're building and why
-- **[DEPLOYMENT.md](docs/DEPLOYMENT.md)** - Docker/Cloud Run deployment strategy
 - **[MCP_SERVER_TEMPLATE.md](docs/MCP_SERVER_TEMPLATE.md)** - Reference architecture and patterns for building new MCP servers
+- **[GATEWAY_TEMPLATE.md](docs/GATEWAY_TEMPLATE.md)** - Gateway-specific architecture and composition patterns
 
 ## Usage
 
