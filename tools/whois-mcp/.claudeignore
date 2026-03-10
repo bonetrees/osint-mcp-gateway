@@ -1,0 +1,16 @@
+# Dependencies
+poetry.lock
+.venv/
+__pycache__/
+
+# Secrets
+.env
+
+# IDE
+.idea/
+.vscode/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
