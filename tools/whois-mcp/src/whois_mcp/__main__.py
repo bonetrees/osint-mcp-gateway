@@ -94,8 +94,15 @@ def main() -> None:
             f"on {args.host}:{args.port}...",
             file=sys.stderr,
         )
+        # Show a usable connect URL — wildcard addresses aren't routable
+        try:
+            display_host = args.host
+            if ipaddress.ip_address(args.host).is_unspecified:
+                display_host = "localhost"
+        except ValueError:
+            display_host = args.host
         print(
-            f"Connect Claude Desktop to: http://{args.host}:{args.port}{endpoint}",
+            f"Connect Claude Desktop to: http://{display_host}:{args.port}{endpoint}",
             file=sys.stderr,
         )
 

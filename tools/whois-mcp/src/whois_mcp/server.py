@@ -69,12 +69,17 @@ def get_client(ctx: Context) -> WhoisClient:
         RuntimeError: If the client is not available in the context.
     """
     try:
-        return ctx.request_context.lifespan_context["client"]
+        client = ctx.request_context.lifespan_context["client"]
     except (AttributeError, KeyError) as exc:
         raise RuntimeError(
             "WhoisClient not found in lifespan context — "
             "is the server running with the correct lifespan?"
         ) from exc
+    if not isinstance(client, WhoisClient):
+        raise RuntimeError(
+            f"Expected WhoisClient, got {type(client).__name__}"
+        )
+    return client
 
 
 # Transport configuration — updated by configure() before mcp.run()

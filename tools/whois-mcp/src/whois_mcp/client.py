@@ -64,10 +64,13 @@ class WhoisClient:
 
         Must be called exactly once, inside the async context, before
         any query methods. Uses ``overrides=True`` for broader TLD coverage.
+        Timeout is 3x the per-query timeout since bootstrap fetches from
+        multiple IANA registries.
         """
-        await anyio.to_thread.run_sync(
-            lambda: whoisit.bootstrap(overrides=True)
-        )
+        with anyio.fail_after(self._timeout * 3):
+            await anyio.to_thread.run_sync(
+                lambda: whoisit.bootstrap(overrides=True)
+            )
         logger.info("whoisit RDAP bootstrap complete")
 
     async def domain(self, domain: str) -> dict:
