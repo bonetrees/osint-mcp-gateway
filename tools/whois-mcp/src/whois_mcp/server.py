@@ -81,12 +81,12 @@ def get_client(ctx: Context) -> WhoisClient:
 run_kwargs: dict[str, str | int] = {}
 
 
-def configure(host: str = "127.0.0.1", port: int = 8000) -> None:
+def configure(host: str, port: int) -> None:
     """Configure transport settings for ``mcp.run()``.
 
     Args:
-        host: Bind address (default: ``"127.0.0.1"``).
-        port: Listen port (default: ``8000``).
+        host: Bind address.
+        port: Listen port.
     """
     run_kwargs["host"] = host
     run_kwargs["port"] = port

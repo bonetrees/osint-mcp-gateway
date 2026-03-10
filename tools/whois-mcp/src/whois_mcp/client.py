@@ -113,7 +113,8 @@ class WhoisClient:
 
         Returns the parsed JSON response dict.
         """
-        assert self._http is not None, "Client not entered — use 'async with'"
+        if self._http is None:
+            raise RuntimeError("Client not entered — use 'async with'")
         resp = await self._http.get(
             "https://stat.ripe.net/data/prefix-overview/data.json",
             params={"resource": prefix, "sourceapp": "whois-mcp"},
