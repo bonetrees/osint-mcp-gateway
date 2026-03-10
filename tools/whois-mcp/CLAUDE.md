@@ -62,8 +62,10 @@ tests/
 - **Bootstrap via `await client.bootstrap()` in lifespan.** Call `await client.bootstrap()` exactly
   once in the FastMCP lifespan, after entering the client's async context (`async with client:`).
   The `bootstrap()` method internally calls
-  `anyio.to_thread.run_sync(lambda: whoisit.bootstrap(overrides=True))`. Do not call
-  `whoisit.bootstrap()` directly anywhere — always go through the client method. After bootstrap,
+  `anyio.to_thread.run_sync(lambda: whoisit.bootstrap(overrides=True))` inside
+  `anyio.fail_after(self._timeout * 3)` (3x the per-query timeout, since bootstrap fetches from
+  multiple IANA registries). Do not call `whoisit.bootstrap()` directly anywhere — always go
+  through the client method. After bootstrap,
   whoisit's module-level state is read-only — concurrent calls are thread-safe. No serialization or
   refresh logic — containers restart frequently enough.
 - **Lifespan sequence matters.** `from_environment()` → `async with client` (creates httpx session) →
