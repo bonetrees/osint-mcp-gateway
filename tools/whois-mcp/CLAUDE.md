@@ -79,9 +79,10 @@ tests/
   receives an `int` — pass directly to `whoisit.asn()`. Add `# ASNStr validates to int` comment in
   tool functions using this type.
 - **`DomainStr` uses `tldextract` for registered domain extraction.** After stripping protocol, path,
-  and `www.` prefix, `tldextract.extract()` identifies the registered domain and TLD correctly for
-  multi-level suffixes like `.co.uk`, `.com.au`. Reject if no valid suffix remains. Note: `tldextract`
-  fetches the Public Suffix List on first use and caches it; it ships a bundled snapshot as fallback.
+  and `www.` prefix, a module-level `_extractor = tldextract.TLDExtract(cache_dir=False)` identifies
+  the registered domain and TLD correctly for multi-level suffixes like `.co.uk`, `.com.au`. Reject
+  if no valid suffix remains. `cache_dir=False` uses the bundled PSL snapshot with no disk writes —
+  safe for read-only containers and offline CI.
 - **`whois_prefix` uses `asyncio.gather(return_exceptions=True)`.** It's the only tool making two
   concurrent calls: whoisit RDAP for registration data and RIPEstat for routing visibility. Use
   `return_exceptions=True` so both calls complete independently. Check the RDAP result first — if it's
@@ -193,11 +194,10 @@ Both strategies are used in `test_client.py` for their respective data sources.
 
 ### `tldextract` PSL caching
 
-`tldextract` fetches the Public Suffix List on first use and caches it to disk
-(`$HOME/.cache/python-tldextract`). In containers, this fetch happens on first startup. The library
-ships a bundled PSL snapshot as fallback (`fallback_to_snapshot=True` by default), so it works even
-without network access — important for tests. For the `DomainStr` validator, use `tldextract.extract()`
-which handles this automatically.
+`validation_types.py` creates a module-level `_extractor = tldextract.TLDExtract(cache_dir=False)`.
+This uses the bundled PSL snapshot with no network fetches or disk cache writes — safe for read-only
+container filesystems and offline CI environments. Do not use `tldextract.extract()` directly (it
+uses default config which writes to `$HOME/.cache/python-tldextract`). Always use `_extractor(value)`.
 
 ## Adding a Tool
 
