@@ -16,6 +16,10 @@ from typing import Annotated
 import tldextract
 from pydantic import AfterValidator
 
+# Module-level extractor: uses bundled PSL snapshot, no disk cache writes.
+# Safe for read-only container filesystems and offline/CI environments.
+_extractor = tldextract.TLDExtract(cache_dir=False)
+
 
 def validate_domain(value: str) -> str:
     """Extract registered domain from input using tldextract.
@@ -50,7 +54,7 @@ def validate_domain(value: str) -> str:
         raise ValueError("Domain cannot be empty")
 
     # Use tldextract to identify registered domain + TLD
-    extracted = tldextract.extract(value)
+    extracted = _extractor(value)
 
     if not extracted.suffix:
         raise ValueError(
@@ -74,7 +78,7 @@ def validate_ip_address(value: str) -> str:
     1. Reject strings containing '/' (CIDR prefixes)
     2. Parse with ipaddress.ip_address()
     3. Normalise IPv4-mapped IPv6 to IPv4
-    4. Reject non-routable addresses with actionable messages
+    4. Reject loopback, link-local, and private/ULA addresses with actionable messages
     """
     value = value.strip()
 
@@ -93,7 +97,7 @@ def validate_ip_address(value: str) -> str:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
 
-    # Reject non-routable addresses with actionable messages
+    # Reject loopback, link-local, and private/ULA addresses
     if ip.is_loopback:
         if isinstance(ip, ipaddress.IPv4Address):
             raise ValueError(
