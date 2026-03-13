@@ -76,9 +76,7 @@ def get_client(ctx: Context) -> WhoisClient:
             "is the server running with the correct lifespan?"
         ) from exc
     if not isinstance(client, WhoisClient):
-        raise RuntimeError(
-            f"Expected WhoisClient, got {type(client).__name__}"
-        )
+        raise RuntimeError(f"Expected WhoisClient, got {type(client).__name__}")
     return client
 
 

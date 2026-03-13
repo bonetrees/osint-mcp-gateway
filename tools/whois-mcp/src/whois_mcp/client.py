@@ -68,9 +68,7 @@ class WhoisClient:
         multiple IANA registries.
         """
         with anyio.fail_after(self._timeout * 3):
-            await anyio.to_thread.run_sync(
-                lambda: whoisit.bootstrap(overrides=True)
-            )
+            await anyio.to_thread.run_sync(lambda: whoisit.bootstrap(overrides=True))
         logger.info("whoisit RDAP bootstrap complete")
 
     async def domain(self, domain: str) -> dict:
@@ -85,7 +83,7 @@ class WhoisClient:
                 return await anyio.to_thread.run_sync(
                     lambda: whoisit.domain(domain, follow_related=True)
                 )
-            except Exception:  # noqa: BLE001 — intentional; see CLAUDE.md
+            except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught
                 return await anyio.to_thread.run_sync(
                     lambda: whoisit.domain(domain, follow_related=False)
                 )
@@ -93,23 +91,17 @@ class WhoisClient:
     async def ip(self, ip: str) -> dict:
         """Look up IP address registration via RDAP."""
         with anyio.fail_after(self._timeout):
-            return await anyio.to_thread.run_sync(
-                lambda: whoisit.ip(ip)
-            )
+            return await anyio.to_thread.run_sync(lambda: whoisit.ip(ip))
 
     async def asn(self, asn: int) -> dict:
         """Look up ASN registration via RDAP."""
         with anyio.fail_after(self._timeout):
-            return await anyio.to_thread.run_sync(
-                lambda: whoisit.asn(asn)
-            )
+            return await anyio.to_thread.run_sync(lambda: whoisit.asn(asn))
 
     async def prefix_registration(self, prefix: str) -> dict:
         """Look up prefix/CIDR registration via RDAP."""
         with anyio.fail_after(self._timeout):
-            return await anyio.to_thread.run_sync(
-                lambda: whoisit.ip(prefix)
-            )
+            return await anyio.to_thread.run_sync(lambda: whoisit.ip(prefix))
 
     async def prefix_routing(self, prefix: str) -> dict:
         """Query RIPEstat for prefix routing visibility.
