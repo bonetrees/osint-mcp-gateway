@@ -189,8 +189,20 @@ with a message asking the caller to retry. Do not add backoff or retry logic; th
 - **whoisit calls**: mock via `unittest.mock.patch("whois_mcp.client.whoisit")` — whoisit does
   not use httpx internally, so `httpx.MockTransport` won't intercept it.
 - **RIPEstat calls**: mock via `httpx.MockTransport` — these go through the `httpx.AsyncClient`
-  in `WhoisClient`.
+  in `WhoisClient`. Always pass `request=request` to `httpx.Response()` in transport handlers —
+  without it, `raise_for_status()` fails on error paths.
 Both strategies are used in `test_client.py` for their respective data sources.
+
+### `anyio.fail_after()` timeout testing — do not use real delays
+
+`anyio.to_thread.run_sync()` with the default `cancellable=False` waits for the thread to complete
+even after timeout fires. Tests that use `time.sleep()` in mocked functions will not trigger
+`TimeoutError` reliably. Instead, mock `anyio.fail_after` with a fake context manager that captures
+the deadline value. See `_fake_fail_after()` helper in `test_client.py` — it returns a
+`(context_manager, captured_dict)` tuple. Assert `captured["deadline"]` equals the expected timeout.
+
+Similarly, use `_passthrough_run_sync()` to replace `anyio.to_thread.run_sync` — it calls the
+function directly in the current thread, avoiding thread-pool overhead in tests.
 
 ### `tldextract` PSL caching
 
