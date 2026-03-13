@@ -48,7 +48,7 @@ def _ripestat_transport(
     status_code: int = 200,
 ) -> httpx.MockTransport:
     """Create an httpx.MockTransport returning a RIPEstat JSON response."""
-    body = response_data or {
+    body = response_data if response_data is not None else {
         "data": {
             "announced": True,
             "asns": [{"asn": 13335, "holder": "CLOUDFLARENET"}],
