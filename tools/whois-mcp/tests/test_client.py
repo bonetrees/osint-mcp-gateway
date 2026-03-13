@@ -59,16 +59,22 @@ def _ripestat_transport(
         return httpx.Response(
             status_code=status_code,
             json=body,
+            request=request,
         )
 
     return httpx.MockTransport(handler)
 
 
 @pytest.fixture()
-def ripestat_client():
-    """Yield a WhoisClient with a mock RIPEstat transport, then clean up."""
+async def ripestat_client():
+    """Factory fixture: create a WhoisClient with mock RIPEstat transport.
 
-    async def _make(
+    Tracks all created clients and closes their httpx sessions after the
+    test completes, so individual tests don't need manual ``aclose()`` calls.
+    """
+    clients: list[WhoisClient] = []
+
+    def _make(
         response_data: dict | None = None,
         status_code: int = 200,
         timeout: float = 5,
@@ -76,9 +82,14 @@ def ripestat_client():
         transport = _ripestat_transport(response_data, status_code)
         client = WhoisClient(timeout=timeout)
         client._http = httpx.AsyncClient(transport=transport)
+        clients.append(client)
         return client
 
-    return _make
+    yield _make
+
+    for client in clients:
+        if client._http is not None:
+            await client._http.aclose()
 
 
 # ---------------------------------------------------------------------------
@@ -432,11 +443,10 @@ class TestPrefixRouting:
                 "resource": "1.1.1.0/24",
             }
         }
-        client = await ripestat_client(response_data=ripestat_data)
+        client = ripestat_client(response_data=ripestat_data)
         result = await client.prefix_routing("1.1.1.0/24")
         assert result["data"]["announced"] is True
         assert result["data"]["asns"][0]["asn"] == 13335
-        await client._http.aclose()
 
     async def test_prefix_routing_not_announced(self, ripestat_client) -> None:
         ripestat_data = {
@@ -446,17 +456,15 @@ class TestPrefixRouting:
                 "resource": "192.0.2.0/24",
             }
         }
-        client = await ripestat_client(response_data=ripestat_data)
+        client = ripestat_client(response_data=ripestat_data)
         result = await client.prefix_routing("192.0.2.0/24")
         assert result["data"]["announced"] is False
         assert result["data"]["asns"] == []
-        await client._http.aclose()
 
     async def test_prefix_routing_http_error(self, ripestat_client) -> None:
-        client = await ripestat_client(status_code=500)
+        client = ripestat_client(status_code=500)
         with pytest.raises(httpx.HTTPStatusError):
             await client.prefix_routing("1.1.1.0/24")
-        await client._http.aclose()
 
     async def test_prefix_routing_requires_context(self) -> None:
         """Raises RuntimeError if called without entering async context."""
@@ -464,7 +472,7 @@ class TestPrefixRouting:
         with pytest.raises(RuntimeError, match="Client not entered"):
             await client.prefix_routing("1.1.1.0/24")
 
-    async def test_prefix_routing_sourceapp_param(self) -> None:
+    async def test_prefix_routing_sourceapp_param(self, ripestat_client) -> None:
         """Verify sourceapp=whois-mcp is included in requests."""
         captured_url = None
 
@@ -476,8 +484,10 @@ class TestPrefixRouting:
                 json={
                     "data": {"announced": True, "asns": [], "resource": "1.1.1.0/24"}
                 },
+                request=request,
             )
 
+        # Use a custom transport for URL capture instead of the fixture's default
         transport = httpx.MockTransport(handler)
         client = WhoisClient(timeout=5)
         client._http = httpx.AsyncClient(transport=transport)
@@ -494,7 +504,6 @@ class TestPrefixRouting:
                 "resource": "2606:4700::/32",
             }
         }
-        client = await ripestat_client(response_data=ripestat_data)
+        client = ripestat_client(response_data=ripestat_data)
         result = await client.prefix_routing("2606:4700::/32")
         assert result["data"]["announced"] is True
-        await client._http.aclose()
