@@ -10,6 +10,7 @@ from unittest.mock import patch, MagicMock
 
 import httpx
 import pytest
+import pytest_asyncio
 import whoisit.errors
 
 from whois_mcp.client import WhoisClient
@@ -65,7 +66,7 @@ def _ripestat_transport(
     return httpx.MockTransport(handler)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def ripestat_client():
     """Factory fixture: create a WhoisClient with mock RIPEstat transport.
 
@@ -472,7 +473,7 @@ class TestPrefixRouting:
         with pytest.raises(RuntimeError, match="Client not entered"):
             await client.prefix_routing("1.1.1.0/24")
 
-    async def test_prefix_routing_sourceapp_param(self, ripestat_client) -> None:
+    async def test_prefix_routing_sourceapp_param(self) -> None:
         """Verify sourceapp=whois-mcp is included in requests."""
         captured_url = None
 
@@ -487,14 +488,16 @@ class TestPrefixRouting:
                 request=request,
             )
 
-        # Use a custom transport for URL capture instead of the fixture's default
+        # Custom transport for URL capture (not from fixture)
         transport = httpx.MockTransport(handler)
         client = WhoisClient(timeout=5)
         client._http = httpx.AsyncClient(transport=transport)
-        await client.prefix_routing("1.1.1.0/24")
-        assert "sourceapp=whois-mcp" in captured_url
-        assert "resource=1.1.1.0" in captured_url
-        await client._http.aclose()
+        try:
+            await client.prefix_routing("1.1.1.0/24")
+            assert "sourceapp=whois-mcp" in captured_url
+            assert "resource=1.1.1.0" in captured_url
+        finally:
+            await client._http.aclose()
 
     async def test_prefix_routing_ipv6(self, ripestat_client) -> None:
         ripestat_data = {
