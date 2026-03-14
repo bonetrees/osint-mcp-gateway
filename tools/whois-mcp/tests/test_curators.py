@@ -91,6 +91,22 @@ class TestCurateDomain:
         assert result["registrant_country"] is None
         assert result["abuse_email"] is None
 
+    def test_entities_none(self) -> None:
+        """entities=None from RDAP should not crash."""
+        raw = self._full_raw()
+        raw["entities"] = None
+        result = _curate_domain(raw)
+        assert result["registrant_name"] is None
+        assert result["abuse_email"] is None
+
+    def test_empty_entity_lists(self) -> None:
+        """Empty lists for registrant/abuse should not IndexError."""
+        raw = self._full_raw()
+        raw["entities"] = {"registrant": [], "abuse": []}
+        result = _curate_domain(raw)
+        assert result["registrant_name"] is None
+        assert result["abuse_email"] is None
+
     def test_privacy_redacted_keyword(self) -> None:
         raw = self._full_raw()
         raw["entities"]["registrant"] = [
@@ -208,6 +224,22 @@ class TestCurateIP:
     def test_missing_entities(self) -> None:
         raw = self._full_raw()
         raw["entities"] = {}
+        result = _curate_ip(raw)
+        assert result["org"] is None
+        assert result["abuse_email"] is None
+
+    def test_entities_none(self) -> None:
+        """entities=None from RDAP should not crash."""
+        raw = self._full_raw()
+        raw["entities"] = None
+        result = _curate_ip(raw)
+        assert result["org"] is None
+        assert result["abuse_email"] is None
+
+    def test_empty_entity_lists(self) -> None:
+        """Empty lists for entity roles should not IndexError."""
+        raw = self._full_raw()
+        raw["entities"] = {"registrant": [], "abuse": []}
         result = _curate_ip(raw)
         assert result["org"] is None
         assert result["abuse_email"] is None

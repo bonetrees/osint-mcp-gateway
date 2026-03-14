@@ -31,7 +31,8 @@ def _curate_domain(raw: dict) -> dict:
         Curated dict with 13 fields for LLM consumption.
     """
     # Registrant entity extraction
-    registrant = raw.get("entities", {}).get("registrant", [{}])[0]
+    entities = raw.get("entities") or {}
+    registrant = (entities.get("registrant") or [{}])[0]
     registrant_name = registrant.get("name")
     registrant_org = registrant.get("organization")
     registrant_email = registrant.get("email")
@@ -42,7 +43,7 @@ def _curate_domain(raw: dict) -> dict:
     )
 
     # Abuse contact extraction
-    abuse = raw.get("entities", {}).get("abuse", [{}])[0]
+    abuse = (entities.get("abuse") or [{}])[0]
     abuse_email = abuse.get("email")
 
     # Privacy redaction heuristic

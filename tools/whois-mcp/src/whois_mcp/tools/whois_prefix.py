@@ -36,17 +36,17 @@ def _curate_prefix(rdap_result: dict, ripestat_result: dict | None) -> dict:
     network = rdap_result.get("network")
 
     # Organization: first registrant or administrative entity
-    entities = rdap_result.get("entities", {})
+    entities = rdap_result.get("entities") or {}
     org_name = None
     for role in ("registrant", "administrative"):
-        role_entities = entities.get(role, [])
+        role_entities = entities.get(role) or []
         if role_entities:
             org_name = role_entities[0].get("name")
             if org_name:
                 break
 
     # Abuse contact
-    abuse = entities.get("abuse", [{}])[0]
+    abuse = (entities.get("abuse") or [{}])[0]
     abuse_email = abuse.get("email")
 
     # Date serialization
