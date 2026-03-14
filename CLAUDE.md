@@ -18,6 +18,8 @@ Monorepo for OSINT and threat intelligence MCP servers. Each server is independe
 │   │   └── CLAUDE.md
 │   ├── vt_mcp/                        # VirusTotal — file/URL/domain/IP intel
 │   │   └── CLAUDE.md
+│   ├── whois-mcp/                     # WHOIS — RDAP registration + routing data
+│   │   └── CLAUDE.md
 │   └── osint-gateway/                 # Gateway — aggregates all backends
 │       └── CLAUDE.md
 └── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY)
@@ -32,9 +34,10 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | Shodan | `shodan_mcp` | v0.4.0 — mature, 90 tests | 4 | 9102 | `SHODAN_API_KEY` |
 | DNS OSINT | `dns_osint_mcp` | v0.2.0 — mature, tested | 7 | 9104 | None |
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
+| WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
 | **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 19 (2 local + 17 proxied) | 9000 | None |
 
-**Not started:** WHOIS, URLScan.io, Passive DNS, nmap, amass, Sublist3r
+**Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
 ## Cross-Server Conventions
 

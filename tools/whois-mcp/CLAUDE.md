@@ -85,11 +85,14 @@ tests/
   safe for read-only containers and offline CI.
 - **`whois_prefix` uses `asyncio.gather(return_exceptions=True)`.** It's the only tool making two
   concurrent calls: whoisit RDAP for registration data and RIPEstat for routing visibility. Use
-  `return_exceptions=True` so both calls complete independently. Check the RDAP result first — if it's
-  an exception, raise `ToolError` immediately (RDAP is the primary data source). If RDAP succeeded but
-  RIPEstat failed, return registration data with `announced: null` and populate `routing_error`.
-  `_curate_prefix(rdap_result, ripestat_result)` takes two args; the tool function handles exceptions
-  before calling the curator.
+  `return_exceptions=True` so both calls complete independently. Before processing results, re-raise
+  `CancelledError`/`KeyboardInterrupt` — these must not be swallowed. Check the RDAP result first —
+  if it's an exception, raise `ToolError` via `_raise_rdap_error()` helper (extracted to keep the
+  tool function under pylint's branch limit). If RDAP succeeded but RIPEstat failed, return
+  registration data with `announced: null` and populate `routing_error`. RIPEstat timeout handling
+  catches both `TimeoutError` (from `anyio.fail_after`) and `httpx.TimeoutException` (httpx raises
+  `ReadTimeout`, not built-in `TimeoutError`). `_curate_prefix(rdap_result, ripestat_result)` takes
+  two args; the tool function handles exceptions before calling the curator.
 - **Lifespan and `get_client()`.** Same pattern as all servers: lifespan yields
   `{"client": WhoisClient}`, `get_client(ctx)` extracts from
   `ctx.request_context.lifespan_context["client"]`. All private access isolated in `get_client()`.
@@ -104,6 +107,8 @@ tests/
   - `whois_asn` → `tags={"whois", "asn", "routing"}`
   - `whois_prefix` → `tags={"whois", "prefix", "routing", "bgp"}`
 - **All tools are `readOnlyHint=True`, `openWorldHint=True`.** No write operations in this server.
+- **`WhoisClient.timeout` property.** Read-only property exposing `_timeout` — used in tool error
+  messages to include the current timeout value. Avoids protected-access lint warnings in tool modules.
 - **Errors raise `ToolError`.** Catch specific whoisit exceptions (see Known Issues), re-raise as
   `fastmcp.exceptions.ToolError`. Never return `{"error": ...}` dicts. Also catch `TimeoutError`
   from `anyio.fail_after()` and raise `ToolError` with the timeout value in the message.
@@ -159,8 +164,17 @@ serialization. Network ranges (`network` field on IP lookups) are `IPv4Network`/
 objects from stdlib `ipaddress` — convert with `str()`.
 
 Entity contact information (registrant, abuse, etc.) is nested inside `entities` dict keyed by
-role name. Example: `raw["entities"].get("abuse", [{}])[0].get("email")`. Entities may be empty
-lists or contain entries with None/empty values for redacted contacts.
+role name. Entities may be `None`, empty lists, or contain entries with `None`/empty values for
+redacted contacts. Always use the defensive pattern:
+
+```python
+entities = raw.get("entities") or {}          # handles None
+registrant = (entities.get("registrant") or [{}])[0]  # handles [] and missing key
+abuse = (entities.get("abuse") or [{}])[0]
+```
+
+Do not use `raw.get("entities", {}).get("abuse", [{}])[0]` — this does not protect against
+`entities=None` (returns `None`, then `.get()` raises `AttributeError`).
 
 ### `IPAddressStr` — rejection messages for both IPv4 and IPv6
 
@@ -177,7 +191,9 @@ See the PRD validation spec for exact message text.
 
 Heuristic: `True` if the registrant entity's `name` contains any of `["REDACTED", "GDPR",
 "Privacy", "Withheld", "DATA PROTECTED"]` (case-insensitive), or if all registrant contact fields
-are None despite a registrant entity existing. This is imperfect but covers the common cases.
+are `None` despite a registrant entity having contact keys (`name`, `organization`, `email`).
+Empty dict entities (`[{}]`) are not flagged — these are parse artifacts, not privacy redaction.
+This is imperfect but covers the common cases.
 
 ### LACNIC rate limiting
 
@@ -230,6 +246,14 @@ uses default config which writes to `$HOME/.cache/python-tldextract`). Always us
 
 Note: build `whois_prefix` last — it's the most complex tool (concurrent gather, two data sources,
 non-fatal RIPEstat failure path).
+
+### `duplicate-code` pylint suppression
+
+The `whois_ip`, `whois_asn`, and `whois_prefix` tool modules share entity extraction logic
+(intentionally, per one-tool-per-file pattern). Each has a file-level `# pylint: disable=duplicate-code`
+comment. Do not move this to `pyproject.toml` globally — duplication elsewhere should still be flagged.
+`whois_domain` does not need the disable because its entity extraction differs (registrant-specific
+fields like `organization`, `address`).
 
 ## Code Style
 
