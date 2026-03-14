@@ -31,6 +31,16 @@ services:
     restart: unless-stopped
     read_only: true
 
+  # WHOIS MCP Server
+  whois:
+    build: ./tools/whois-mcp
+    ports:
+      - "127.0.0.1:9105:8000"
+    environment:
+      - WHOIS_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
+
   # OSINT Gateway — aggregates all backends
   osint-gateway:
     build: ./tools/osint-gateway
@@ -41,9 +51,11 @@ services:
       - SHODAN_MCP_URL=http://shodan:8000/mcp
       - DNS_MCP_URL=http://dns-osint:8000/mcp
       - VT_MCP_URL=http://virustotal:8000/mcp
+      - WHOIS_MCP_URL=http://whois:8000/mcp
     depends_on:
       - shodan
       - dns-osint
       - virustotal
+      - whois
     restart: unless-stopped
     read_only: true

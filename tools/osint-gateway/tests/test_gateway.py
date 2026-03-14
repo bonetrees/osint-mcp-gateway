@@ -157,7 +157,7 @@ class TestGatewayStatus:
         result = await gateway_client.call_tool("gateway_status", {})
         data = json.loads(result.content[0].text)
         assert set(data.keys()) == {"status", "summary", "backends"}
-        for key in ("shodan", "dns", "vt"):
+        for key in ("shodan", "dns", "vt", "whois"):
             backend = data["backends"][key]
             assert set(backend.keys()) == {
                 "status",
@@ -194,7 +194,7 @@ class TestListBackends:
             "total_tools",
             "backends",
         }
-        for key in ("shodan", "dns", "vt"):
+        for key in ("shodan", "dns", "vt", "whois"):
             backend = data["backends"][key]
             assert set(backend.keys()) == {
                 "display_name",
@@ -206,7 +206,7 @@ class TestListBackends:
     async def test_backend_count(self, gateway_client) -> None:
         result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
-        assert data["backend_count"] == 3
+        assert data["backend_count"] == 4
 
     async def test_tools_filtered_by_prefix(self, gateway_client) -> None:
         # Get real Tool objects so FastMCP's call_tool dispatch works
@@ -243,7 +243,7 @@ class TestGetToolsUnreachable:
         tools = await gateway_client.list_tools()
         names = {t.name for t in tools}
         # Mock transport raises ConnectError for non-health URLs — proxy tools excluded
-        for prefix in ("shodan_", "dns_", "vt_"):
+        for prefix in ("shodan_", "dns_", "vt_", "whois_"):
             assert not any(n.startswith(prefix) for n in names)
 
     async def test_local_tools_always_present(self, gateway_client) -> None:
@@ -258,8 +258,8 @@ class TestGetToolsUnreachable:
         result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
         assert data["total_tools"] == 0
-        # All 3 backends still listed with health status
-        assert len(data["backends"]) == 3
-        for key in ("shodan", "dns", "vt"):
+        # All 4 backends still listed with health status
+        assert len(data["backends"]) == 4
+        for key in ("shodan", "dns", "vt", "whois"):
             assert data["backends"][key]["status"] == "up"
             assert data["backends"][key]["tools"] == []

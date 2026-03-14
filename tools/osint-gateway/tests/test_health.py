@@ -54,7 +54,7 @@ class TestInitialState:
 
     def test_state_has_all_backends(self) -> None:
         monitor = HealthMonitor(interval=0)
-        assert set(monitor.state.keys()) == {"shodan", "dns", "vt"}
+        assert set(monitor.state.keys()) == {"shodan", "dns", "vt", "whois"}
 
     def test_summary_before_start(self) -> None:
         monitor = HealthMonitor(interval=0)
@@ -332,3 +332,4 @@ class TestMixedState:
         assert monitor.state["shodan"]["status"] == "down"
         assert monitor.state["dns"]["status"] == "up"
         assert monitor.state["vt"]["status"] == "up"
+        assert monitor.state["whois"]["status"] == "up"

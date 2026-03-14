@@ -27,6 +27,11 @@ BACKENDS: dict[str, dict] = {
         "display_name": "VirusTotal",
         "description": "File, URL, domain, and IP threat intelligence",
     },
+    "whois": {
+        "url": os.getenv("WHOIS_MCP_URL", "http://whois:8000/mcp"),
+        "display_name": "WHOIS",
+        "description": "RDAP-based domain, IP, ASN, and prefix registration data",
+    },
 }
 
 
