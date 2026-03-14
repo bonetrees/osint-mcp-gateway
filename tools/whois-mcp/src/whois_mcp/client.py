@@ -35,6 +35,11 @@ class WhoisClient:
         self._timeout = timeout
         self._http: httpx.AsyncClient | None = None
 
+    @property
+    def timeout(self) -> float:
+        """Configured timeout in seconds (read-only)."""
+        return self._timeout
+
     @classmethod
     def from_environment(cls) -> "WhoisClient":
         """Create a client from environment variables.
