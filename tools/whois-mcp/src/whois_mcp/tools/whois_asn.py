@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """WHOIS ASN registration lookup via RDAP.
 
 Queries RDAP for Autonomous System Number registration data including

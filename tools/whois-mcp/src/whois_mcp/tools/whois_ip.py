@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """WHOIS IP address registration lookup via RDAP.
 
 Queries RDAP for IP address registration data including network range,

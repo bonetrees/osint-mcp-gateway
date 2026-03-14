@@ -1,3 +1,4 @@
+# pylint: disable=duplicate-code
 """WHOIS prefix registration and routing lookup via RDAP + RIPEstat.
 
 Queries RDAP for CIDR prefix registration data and RIPEstat for BGP
@@ -152,7 +153,7 @@ async def whois_prefix(
         logger.warning("RIPEstat query failed for '%s': %s", prefix, ripestat_result)
         if isinstance(ripestat_result, httpx.HTTPStatusError):
             routing_error = f"RIPEstat HTTP {ripestat_result.response.status_code}"
-        elif isinstance(ripestat_result, TimeoutError):
+        elif isinstance(ripestat_result, (TimeoutError, httpx.TimeoutException)):
             routing_error = "RIPEstat request timed out"
         else:
             routing_error = f"RIPEstat error: {ripestat_result}"

@@ -257,6 +257,20 @@ class TestPrefixTool:
         assert result["routing_error"] == "RIPEstat HTTP 500"
         assert result["announced"] is None
 
+    async def test_ripestat_httpx_timeout_returns_partial_data(
+        self, tool_client: tuple
+    ) -> None:
+        """httpx.ReadTimeout (real timeout type) produces friendly message."""
+        import httpx
+
+        _, mock = tool_client
+        mock.prefix_routing.side_effect = httpx.ReadTimeout(
+            "timed out reading response"
+        )
+        result = await call_tool(tool_client, "prefix", {"prefix": "1.1.1.0/24"})
+        assert result["routing_error"] == "RIPEstat request timed out"
+        assert result["announced"] is None
+
     async def test_both_succeed(self, tool_client: tuple) -> None:
         """Both RDAP and RIPEstat succeed — full data returned."""
         result = await call_tool(tool_client, "prefix", {"prefix": "1.1.1.0/24"})
