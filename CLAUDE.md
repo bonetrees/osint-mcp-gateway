@@ -35,7 +35,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | DNS OSINT | `dns_osint_mcp` | v0.2.0 — mature, tested | 7 | 9104 | None |
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
 | WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
-| **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 19 (2 local + 17 proxied) | 9000 | None |
+| **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 23 (2 local + 21 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
