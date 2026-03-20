@@ -251,11 +251,11 @@ class TestResourceStr:
         assert result == "10.0.0.0/8"
 
     def test_private_ip_not_accepted_as_domain(self) -> None:
-        """Bare private IPs must not fall through to domain validator."""
-        with pytest.raises(ValidationError):
+        """Bare private IPs re-raise actionable error, not generic fallthrough."""
+        with pytest.raises(ValidationError, match="private"):
             resource_adapter.validate_python("10.0.0.1")
 
     def test_loopback_ip_not_accepted_as_domain(self) -> None:
-        """Loopback IPs must not fall through to domain validator."""
-        with pytest.raises(ValidationError):
+        """Loopback IPs re-raise actionable error, not generic fallthrough."""
+        with pytest.raises(ValidationError, match="loopback"):
             resource_adapter.validate_python("127.0.0.1")

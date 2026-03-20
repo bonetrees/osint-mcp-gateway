@@ -151,11 +151,12 @@ def validate_resource(value: str) -> str:
     except ValueError:
         pass
 
-    # Try IP (public only — validate_ip_address rejects private)
+    # Try IP (public only — validate_ip_address rejects private/loopback/link-local)
+    ip_error: ValueError | None = None
     try:
         return validate_ip_address(value)
-    except ValueError:
-        pass
+    except ValueError as exc:
+        ip_error = exc
 
     # Try prefix
     try:
@@ -163,19 +164,23 @@ def validate_resource(value: str) -> str:
     except ValueError:
         pass
 
-    # Try domain — but guard against bare IPs being accepted as "domains"
-    # (e.g., "10.0.0.1" has dots so would pass the domain validator)
+    # Check if value is a syntactically valid IP that was rejected for
+    # policy reasons (private/loopback/link-local). If so, re-raise the
+    # actionable error instead of the generic fallthrough message.
+    is_ip = True
     try:
         ipaddress.ip_address(value)
-        # If we get here, it's an IP address (private/loopback/etc.)
-        # that was rejected by validate_ip_address — don't let it
-        # fall through to domain validation.
     except ValueError:
-        # Not an IP — safe to try domain
-        try:
-            return validate_domain(value)
-        except ValueError:
-            pass
+        is_ip = False
+
+    if is_ip:
+        raise ip_error  # type: ignore[misc]
+
+    # Not an IP — safe to try domain
+    try:
+        return validate_domain(value)
+    except ValueError:
+        pass
 
     raise ValueError(
         f"Cannot identify resource type for '{value}'. "
