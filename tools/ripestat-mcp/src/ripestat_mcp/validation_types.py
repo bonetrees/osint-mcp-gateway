@@ -126,8 +126,8 @@ def validate_domain(value: str) -> str:
     if not value:
         raise ValueError("Domain cannot be empty.")
 
-    if " " in value:
-        raise ValueError(f"Domain contains spaces: '{value}'.")
+    if any(c.isspace() for c in value):
+        raise ValueError(f"Domain contains whitespace: '{value}'.")
 
     if "." not in value:
         raise ValueError(

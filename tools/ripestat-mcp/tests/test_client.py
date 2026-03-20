@@ -5,8 +5,6 @@ Mock strategy per CLAUDE.md:
 - Cover: ok response, error envelope, HTTP 500, timeout
 """
 
-import json
-
 import httpx
 import pytest
 
@@ -82,9 +80,9 @@ class TestRIPEStatClientQuery:
         transport = _make_transport(response_data=inner_data)
 
         client = RIPEStatClient(timeout=10.0)
-        client._http = httpx.AsyncClient(transport=transport)  # noqa: SLF001
-
-        result = await client.query("asn-neighbours", {"resource": "3333"})
+        async with httpx.AsyncClient(transport=transport) as http:
+            client._http = http  # noqa: SLF001
+            result = await client.query("asn-neighbours", {"resource": "3333"})
         assert result == inner_data
 
     async def test_sourceapp_appended(self) -> None:
@@ -98,9 +96,9 @@ class TestRIPEStatClientQuery:
 
         transport = httpx.MockTransport(handler)
         client = RIPEStatClient(timeout=10.0, sourceapp="test-app")
-        client._http = httpx.AsyncClient(transport=transport)  # noqa: SLF001
-
-        await client.query("test-endpoint", {"resource": "3333"})
+        async with httpx.AsyncClient(transport=transport) as http:
+            client._http = http  # noqa: SLF001
+            await client.query("test-endpoint", {"resource": "3333"})
         assert captured_params["sourceapp"] == "test-app"
 
     async def test_error_envelope_raises(self) -> None:
@@ -110,10 +108,10 @@ class TestRIPEStatClientQuery:
             status_code=400,
         )
         client = RIPEStatClient(timeout=10.0)
-        client._http = httpx.AsyncClient(transport=transport)  # noqa: SLF001
-
-        with pytest.raises(RIPEStatAPIError, match="status 'error'"):
-            await client.query("bad-endpoint", {"resource": "invalid"})
+        async with httpx.AsyncClient(transport=transport) as http:
+            client._http = http  # noqa: SLF001
+            with pytest.raises(RIPEStatAPIError, match="status 'error'"):
+                await client.query("bad-endpoint", {"resource": "invalid"})
 
     async def test_http_500_raises(self) -> None:
         """HTTP 500 raises httpx.HTTPStatusError."""
@@ -123,21 +121,19 @@ class TestRIPEStatClientQuery:
 
         transport = httpx.MockTransport(handler)
         client = RIPEStatClient(timeout=10.0)
-        client._http = httpx.AsyncClient(  # noqa: SLF001
-            transport=transport,
-        )
-
-        with pytest.raises(httpx.HTTPStatusError):
-            await client.query("failing-endpoint", {"resource": "3333"})
+        async with httpx.AsyncClient(transport=transport) as http:
+            client._http = http  # noqa: SLF001
+            with pytest.raises(httpx.HTTPStatusError):
+                await client.query("failing-endpoint", {"resource": "3333"})
 
     async def test_timeout_raises(self) -> None:
         """Timeout raises httpx.TimeoutException."""
         transport = _timeout_transport()
         client = RIPEStatClient(timeout=10.0)
-        client._http = httpx.AsyncClient(transport=transport)  # noqa: SLF001
-
-        with pytest.raises(httpx.TimeoutException):
-            await client.query("slow-endpoint", {"resource": "3333"})
+        async with httpx.AsyncClient(transport=transport) as http:
+            client._http = http  # noqa: SLF001
+            with pytest.raises(httpx.TimeoutException):
+                await client.query("slow-endpoint", {"resource": "3333"})
 
     async def test_not_entered_raises(self) -> None:
         """Calling query() without entering context raises RuntimeError."""

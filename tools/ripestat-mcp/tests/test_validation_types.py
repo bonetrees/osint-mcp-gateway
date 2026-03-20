@@ -197,6 +197,14 @@ class TestDomainStr:
         with pytest.raises(ValidationError):
             domain_adapter.validate_python("exam ple.com")
 
+    def test_tab_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            domain_adapter.validate_python("exam\tple.com")
+
+    def test_newline_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            domain_adapter.validate_python("exam\nple.com")
+
     def test_no_dot_rejected(self) -> None:
         with pytest.raises(ValidationError):
             domain_adapter.validate_python("localhost")
