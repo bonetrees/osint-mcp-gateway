@@ -259,3 +259,13 @@ class TestResourceStr:
         """Loopback IPs re-raise actionable error, not generic fallthrough."""
         with pytest.raises(ValidationError, match="loopback"):
             resource_adapter.validate_python("127.0.0.1")
+
+    def test_invalid_prefix_not_accepted_as_domain(self) -> None:
+        """Invalid CIDR like 8.8.8.0/33 must not fall through to domain."""
+        with pytest.raises(ValidationError, match="CIDR"):
+            resource_adapter.validate_python("8.8.8.0/33")
+
+    def test_path_like_not_accepted_as_domain(self) -> None:
+        """Strings with '/' like 'example.com/path' rejected as invalid prefix."""
+        with pytest.raises(ValidationError, match="CIDR"):
+            resource_adapter.validate_python("example.com/path")

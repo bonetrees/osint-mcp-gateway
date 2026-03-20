@@ -158,11 +158,13 @@ def validate_resource(value: str) -> str:
     except ValueError as exc:
         ip_error = exc
 
-    # Try prefix
+    # Try prefix — if value contains '/' it was intended as a prefix,
+    # so re-raise the prefix error rather than falling through to domain.
     try:
         return validate_prefix(value)
     except ValueError:
-        pass
+        if "/" in value:
+            raise
 
     # Check if value is a syntactically valid IP that was rejected for
     # policy reasons (private/loopback/link-local). If so, re-raise the
@@ -176,7 +178,7 @@ def validate_resource(value: str) -> str:
     if is_ip:
         raise ip_error  # type: ignore[misc]
 
-    # Not an IP — safe to try domain
+    # Not an IP or prefix-like — safe to try domain
     try:
         return validate_domain(value)
     except ValueError:
