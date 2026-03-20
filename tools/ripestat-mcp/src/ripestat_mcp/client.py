@@ -56,7 +56,19 @@ class RIPEStatClient:
         ``RIPESTAT_SOURCEAPP`` (default: "ripestat-mcp").
         No API keys required — RIPEstat is a free public API.
         """
-        timeout = float(os.environ.get("RIPESTAT_TIMEOUT", str(_DEFAULT_TIMEOUT)))
+        env_timeout = os.environ.get("RIPESTAT_TIMEOUT")
+        if env_timeout is None:
+            timeout = _DEFAULT_TIMEOUT
+        else:
+            try:
+                timeout = float(env_timeout)
+            except ValueError:
+                logger.warning(
+                    "Invalid RIPESTAT_TIMEOUT value %r; falling back to default %.1f",
+                    env_timeout,
+                    _DEFAULT_TIMEOUT,
+                )
+                timeout = _DEFAULT_TIMEOUT
         sourceapp = os.environ.get("RIPESTAT_SOURCEAPP", _DEFAULT_SOURCEAPP)
         return cls(timeout=timeout, sourceapp=sourceapp)
 

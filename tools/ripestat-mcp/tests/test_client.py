@@ -56,7 +56,9 @@ def _timeout_transport() -> httpx.MockTransport:
 class TestRIPEStatClientFromEnvironment:
     """Tests for from_environment() factory."""
 
-    def test_defaults(self) -> None:
+    def test_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("RIPESTAT_TIMEOUT", raising=False)
+        monkeypatch.delenv("RIPESTAT_SOURCEAPP", raising=False)
         client = RIPEStatClient.from_environment()
         assert client.timeout == 30.0
 
@@ -64,6 +66,13 @@ class TestRIPEStatClientFromEnvironment:
         monkeypatch.setenv("RIPESTAT_TIMEOUT", "15.0")
         client = RIPEStatClient.from_environment()
         assert client.timeout == 15.0
+
+    def test_invalid_timeout_falls_back_to_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("RIPESTAT_TIMEOUT", "not-a-number")
+        client = RIPEStatClient.from_environment()
+        assert client.timeout == 30.0
 
     def test_custom_sourceapp(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("RIPESTAT_SOURCEAPP", "my-app")
