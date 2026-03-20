@@ -1,0 +1,96 @@
+"""Shared pytest fixtures for RIPEStat MCP tool tests.
+
+Provides a ``MockRIPEStatClient`` with a mock ``query()`` method returning
+pre-built ``data["data"]`` dicts, and a ``tool_client`` fixture that
+patches ``get_client`` in every auto-discovered tool module.
+"""
+
+import importlib
+import json
+import pkgutil
+from unittest.mock import AsyncMock, patch
+
+import pytest_asyncio
+from fastmcp import Client
+
+from ripestat_mcp.server import mcp
+import ripestat_mcp.tools as tools_pkg
+
+
+# ---------------------------------------------------------------------------
+# MockRIPEStatClient
+# ---------------------------------------------------------------------------
+
+
+class MockRIPEStatClient:
+    """Mock RIPEStatClient with AsyncMock query method.
+
+    The ``query()`` method returns pre-built ``data["data"]`` dicts
+    (the inner payload, not the envelope). Callers set
+    ``query.return_value`` per test.
+    """
+
+    def __init__(self) -> None:
+        self.query = AsyncMock(return_value={})
+        self.timeout = 30.0
+
+
+# ---------------------------------------------------------------------------
+# Auto-discovery and patching
+# ---------------------------------------------------------------------------
+
+
+def _get_tool_module_paths() -> list[str]:
+    """Discover all tool modules (excluding private ones starting with _)."""
+    paths = []
+    for module_info in pkgutil.iter_modules(tools_pkg.__path__):
+        if not module_info.name.startswith("_"):
+            paths.append(f"ripestat_mcp.tools.{module_info.name}")
+    return paths
+
+
+@pytest_asyncio.fixture()
+async def tool_client():
+    """Yield a ``(fastmcp.Client, MockRIPEStatClient)`` with ``get_client``
+    patched in every auto-discovered tool module."""
+    mock_client = MockRIPEStatClient()
+    module_paths = _get_tool_module_paths()
+
+    patches = []
+    for mod_path in module_paths:
+        importlib.import_module(mod_path)
+        p = patch(f"{mod_path}.get_client", return_value=mock_client)
+        patches.append(p)
+
+    for p in patches:
+        p.start()
+    try:
+        async with Client(mcp) as client:
+            yield client, mock_client
+    finally:
+        for p in patches:
+            p.stop()
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+async def call_tool(tool_client_pair: tuple, name: str, args: dict) -> dict:
+    """Call a tool and return the parsed JSON content."""
+    client, _ = tool_client_pair
+    result = await client.call_tool(name, args)
+    assert not result.is_error, f"Tool {name} returned error: {result.content}"
+    return json.loads(result.content[0].text)
+
+
+async def call_tool_expect_error(tool_client_pair: tuple, name: str, args: dict) -> str:
+    """Call a tool expecting an error and return the error text."""
+    client, _ = tool_client_pair
+    try:
+        result = await client.call_tool(name, args)
+    except Exception as exc:  # noqa: BLE001
+        return str(exc)
+    assert result.is_error, f"Expected error from {name} but got success"
+    return result.content[0].text
