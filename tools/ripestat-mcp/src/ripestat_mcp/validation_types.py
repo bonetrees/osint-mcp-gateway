@@ -176,7 +176,8 @@ def validate_resource(value: str) -> str:
         is_ip = False
 
     if is_ip:
-        raise ip_error  # type: ignore[misc]
+        assert ip_error is not None
+        raise ip_error
 
     # Not an IP or prefix-like — safe to try domain
     try:
