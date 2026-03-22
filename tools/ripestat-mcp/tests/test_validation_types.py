@@ -130,6 +130,23 @@ class TestIPAddressStr:
         with pytest.raises(ValidationError):
             ip_adapter.validate_python("fd00::1")
 
+    def test_unspecified_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="private"):
+            ip_adapter.validate_python("0.0.0.0")
+
+    def test_multicast_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="multicast"):
+            ip_adapter.validate_python("224.0.0.1")
+
+    def test_documentation_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="private"):
+            ip_adapter.validate_python("192.0.2.1")
+
+    def test_cgnat_rejected(self) -> None:
+        """CGNAT (100.64.0.0/10) is not globally routable."""
+        with pytest.raises(ValidationError, match="not a globally routable"):
+            ip_adapter.validate_python("100.64.0.1")
+
 
 # ---------------------------------------------------------------------------
 # PrefixStr
@@ -269,3 +286,18 @@ class TestResourceStr:
         """Strings with '/' like 'example.com/path' rejected as invalid prefix."""
         with pytest.raises(ValidationError, match="CIDR"):
             resource_adapter.validate_python("example.com/path")
+
+    def test_invalid_asn_preserves_error(self) -> None:
+        """AS0 is clearly ASN-shaped — re-raise ASN error, not generic."""
+        with pytest.raises(ValidationError, match="outside the valid range"):
+            resource_adapter.validate_python("AS0")
+
+    def test_out_of_range_asn_preserves_error(self) -> None:
+        """AS4294967296 exceeds max — re-raise ASN error."""
+        with pytest.raises(ValidationError, match="outside the valid range"):
+            resource_adapter.validate_python("AS4294967296")
+
+    def test_numeric_only_preserves_asn_error(self) -> None:
+        """All-digit '0' is ASN-shaped — re-raise ASN error."""
+        with pytest.raises(ValidationError, match="outside the valid range"):
+            resource_adapter.validate_python("0")

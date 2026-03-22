@@ -62,6 +62,8 @@ class RIPEStatClient:
         else:
             try:
                 timeout = float(env_timeout)
+                if timeout <= 0:
+                    raise ValueError("must be positive")
             except ValueError:
                 logger.warning(
                     "Invalid RIPESTAT_TIMEOUT value %r; falling back to default %.1f",

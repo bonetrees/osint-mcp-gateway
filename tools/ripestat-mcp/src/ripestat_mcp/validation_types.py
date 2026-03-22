@@ -85,10 +85,21 @@ def validate_ip_address(value: str) -> str:
             f"{ip} is a link-local address — no public data exists for it."
         )
 
+    if ip.is_multicast:
+        raise ValueError(
+            f"{ip} is a multicast address — " "no public routing data exists for it."
+        )
+
     if ip.is_private:
         raise ValueError(
             f"{ip} is a private address with no public routing data. "
             "If found in logs, this likely refers to internal infrastructure."
+        )
+
+    if not ip.is_global:
+        raise ValueError(
+            f"{ip} is not a globally routable address — "
+            "no public data exists for it."
         )
 
     return str(ip)
@@ -145,11 +156,15 @@ def validate_resource(value: str) -> str:
     """
     value = value.strip()
 
-    # Try ASN
+    # Try ASN — if the input is clearly ASN-shaped (starts with AS or is
+    # all digits), treat the ASN error as authoritative rather than falling
+    # through and losing the actionable message.
     try:
         return validate_asn(value)
     except ValueError:
-        pass
+        upper = value.upper()
+        if upper.startswith("AS") or value.isdigit():
+            raise
 
     # Try IP (public only — validate_ip_address rejects private/loopback/link-local)
     ip_error: ValueError | None = None

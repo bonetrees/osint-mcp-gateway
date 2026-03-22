@@ -74,6 +74,20 @@ class TestRIPEStatClientFromEnvironment:
         client = RIPEStatClient.from_environment()
         assert client.timeout == 30.0
 
+    def test_zero_timeout_falls_back_to_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("RIPESTAT_TIMEOUT", "0")
+        client = RIPEStatClient.from_environment()
+        assert client.timeout == 30.0
+
+    def test_negative_timeout_falls_back_to_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("RIPESTAT_TIMEOUT", "-5")
+        client = RIPEStatClient.from_environment()
+        assert client.timeout == 30.0
+
     def test_custom_sourceapp(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("RIPESTAT_SOURCEAPP", "my-app")
         client = RIPEStatClient.from_environment()
