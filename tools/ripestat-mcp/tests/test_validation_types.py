@@ -301,3 +301,8 @@ class TestResourceStr:
         """All-digit '0' is ASN-shaped — re-raise ASN error."""
         with pytest.raises(ValidationError, match="outside the valid range"):
             resource_adapter.validate_python("0")
+
+    def test_invalid_dotted_quad_not_accepted_as_domain(self) -> None:
+        """Invalid IPv4-like '999.999.999.999' must not become a domain."""
+        with pytest.raises(ValidationError, match="Invalid IP"):
+            resource_adapter.validate_python("999.999.999.999")

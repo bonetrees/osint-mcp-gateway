@@ -12,6 +12,7 @@ Five types:
 """
 
 import ipaddress
+import re
 from typing import Annotated
 
 from pydantic import AfterValidator
@@ -193,6 +194,12 @@ def validate_resource(value: str) -> str:
     if is_ip:
         assert ip_error is not None
         raise ip_error
+
+    # Reject dotted-quad patterns that look like invalid IPs (e.g.,
+    # "999.999.999.999") — they failed ip_address() but would pass
+    # domain validation since they contain dots and no whitespace.
+    if re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", value):
+        raise ValueError(f"Invalid IP address: '{value}'")
 
     # Not an IP or prefix-like — safe to try domain
     try:
