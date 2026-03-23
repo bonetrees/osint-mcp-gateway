@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(poetry install*)",
+      "Bash(poetry run pytest*)",
+      "Bash(poetry run black*)",
+      "Bash(poetry run pylint*)",
+      "Bash(poetry run python -m ripestat_mcp*)"
+    ]
+  }
+}
