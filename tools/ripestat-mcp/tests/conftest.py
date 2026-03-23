@@ -62,13 +62,15 @@ async def tool_client():
         p = patch(f"{mod_path}.get_client", return_value=mock_client)
         patches.append(p)
 
-    for p in patches:
-        p.start()
+    started: list = []
     try:
+        for p in patches:
+            p.start()
+            started.append(p)
         async with Client(mcp) as client:
             yield client, mock_client
     finally:
-        for p in patches:
+        for p in started:
             p.stop()
 
 
