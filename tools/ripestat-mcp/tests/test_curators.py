@@ -1,7 +1,5 @@
 """Pure function tests for Phase 2 BGP/routing tool curators."""
 
-import pytest
-
 from ripestat_mcp.tools.routing_status import _curate_routing_status
 from ripestat_mcp.tools.asn_neighbours import _curate_asn_neighbours
 from ripestat_mcp.tools.as_routing_consistency import _curate_as_routing_consistency

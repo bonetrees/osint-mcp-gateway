@@ -62,6 +62,19 @@ class TestRoutingStatus:
         assert "timed out" in error
 
     @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "routing_status", {"resource": "3333"}
+        )
+        assert "500" in error
+
+    @pytest.mark.asyncio
     async def test_with_prefix(self, tool_client) -> None:
         _, mock = tool_client
         mock.query.return_value = {
@@ -140,6 +153,19 @@ class TestAsnNeighbours:
         assert "timed out" in error
 
     @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(502, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "bad gateway", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "asn_neighbours", {"resource": "3333"}
+        )
+        assert "502" in error
+
+    @pytest.mark.asyncio
     async def test_with_as_prefix(self, tool_client) -> None:
         """AS prefix should be stripped by validation."""
         _, mock = tool_client
@@ -204,6 +230,19 @@ class TestAsRoutingConsistency:
         )
         assert "timed out" in error
 
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(503, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "service unavailable", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "as_routing_consistency", {"resource": "3333"}
+        )
+        assert "503" in error
+
 
 # ---------------------------------------------------------------------------
 # looking_glass
@@ -262,6 +301,19 @@ class TestLookingGlass:
             tool_client, "looking_glass", {"resource": "193.0.0.0/21"}
         )
         assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "looking_glass", {"resource": "193.0.0.0/21"}
+        )
+        assert "500" in error
 
 
 # ---------------------------------------------------------------------------
@@ -369,3 +421,16 @@ class TestBgpUpdates:
             tool_client, "bgp_updates", {"resource": "3333"}
         )
         assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(429, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "too many requests", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "bgp_updates", {"resource": "3333"}
+        )
+        assert "429" in error
