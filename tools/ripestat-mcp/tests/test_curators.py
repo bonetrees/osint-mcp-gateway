@@ -78,7 +78,7 @@ class TestCurateRoutingStatus:
         }
         result = _curate_routing_status(raw)
         assert len(result["origins"]) == 1
-        assert result["origins"][0]["origin_asn"] == 3333
+        assert result["origins"][0]["origin_asn"] == "3333"
 
     def test_empty_visibility(self) -> None:
         raw = {"resource": "99999", "query_time": "", "visibility": {}}

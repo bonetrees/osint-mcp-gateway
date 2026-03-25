@@ -35,12 +35,12 @@ def _curate_routing_status(raw: dict) -> dict:
         "query_time": raw.get("query_time", ""),
         "first_seen": {
             "prefix": first_seen.get("prefix", ""),
-            "origin_asn": first_seen.get("origin", ""),
+            "origin_asn": str(first_seen.get("origin", "")),
             "time": first_seen.get("time", ""),
         },
         "last_seen": {
             "prefix": last_seen.get("prefix", ""),
-            "origin_asn": last_seen.get("origin", ""),
+            "origin_asn": str(last_seen.get("origin", "")),
             "time": last_seen.get("time", ""),
         },
         "visibility": {
@@ -67,7 +67,7 @@ def _curate_routing_status(raw: dict) -> dict:
     if origins:
         result["origins"] = [
             {
-                "origin_asn": o.get("origin", 0),
+                "origin_asn": str(o.get("origin", "")),
                 "route_objects": o.get("route_objects", []),
             }
             for o in origins
@@ -93,8 +93,8 @@ async def routing_status(ctx: Context, resource: ResourceStr) -> dict:
         - resource: "193.0.0.0/21" — RIPE NCC prefix
         - resource: "8.8.8.8" — Google DNS
 
-    Follow up by checking the ASN's BGP neighbours, announced prefixes,
-    or routing visibility for deeper analysis.
+    Follow up by checking the ASN's BGP neighbours or recent BGP
+    updates for deeper analysis.
     """
     logger.info("routing_status called for %s", resource)
     client = get_client(ctx)

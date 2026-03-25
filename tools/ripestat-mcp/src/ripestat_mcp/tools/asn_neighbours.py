@@ -47,7 +47,7 @@ def _curate_asn_neighbours(raw: dict) -> dict:
 
     return {
         "resource": raw.get("resource", ""),
-        "query_time": raw.get("query_endtime", ""),
+        "query_endtime": raw.get("query_endtime", ""),
         "neighbour_counts": raw.get("neighbour_counts") or {},
         "top_left_neighbours": [_pick(n) for n in left],
         "top_right_neighbours": [_pick(n) for n in right],
