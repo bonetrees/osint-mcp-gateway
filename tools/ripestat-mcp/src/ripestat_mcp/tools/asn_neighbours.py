@@ -73,7 +73,8 @@ async def asn_neighbours(ctx: Context, resource: ASNStr) -> dict:
         - resource: "AS3333" — RIPE NCC
         - resource: "15169" — Google (AS prefix optional)
 
-    Related tools: routing_status, as_routing_consistency
+    After identifying key neighbours, inspect routing consistency or
+    overall routing status for this ASN to complete the picture.
     """
     logger.info("asn_neighbours called for %s", resource)
     client = get_client(ctx)

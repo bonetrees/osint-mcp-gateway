@@ -93,7 +93,8 @@ async def routing_status(ctx: Context, resource: ResourceStr) -> dict:
         - resource: "193.0.0.0/21" — RIPE NCC prefix
         - resource: "8.8.8.8" — Google DNS
 
-    Related tools: asn_neighbours, announced_prefixes, visibility
+    Follow up by checking the ASN's BGP neighbours, announced prefixes,
+    or routing visibility for deeper analysis.
     """
     logger.info("routing_status called for %s", resource)
     client = get_client(ctx)

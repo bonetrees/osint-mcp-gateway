@@ -81,7 +81,8 @@ async def bgp_updates(
         - Narrow the time window for busy prefixes to avoid hitting caps
         - Check total_updates to see if results were capped
 
-    Related tools: routing_status, looking_glass, visibility
+    After reviewing updates, compare with current routing state or
+    live path visibility to assess impact.
     """
     logger.info("bgp_updates called for %s", resource)
 

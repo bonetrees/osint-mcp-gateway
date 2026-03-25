@@ -110,7 +110,8 @@ async def as_routing_consistency(ctx: Context, resource: ASNStr) -> dict:
         - resource: "AS3333" — RIPE NCC
         - resource: "15169" — Google
 
-    Related tools: routing_status, asn_neighbours, announced_prefixes
+    For broader context, inspect the ASN's routing status, BGP
+    neighbours, or full list of announced prefixes.
     """
     logger.info("as_routing_consistency called for %s", resource)
     client = get_client(ctx)

@@ -80,7 +80,8 @@ async def looking_glass(ctx: Context, resource: ResourceStr) -> dict:
         - resource: "193.0.0.0/21" — RIPE NCC prefix
         - resource: "8.8.8.8" — Google DNS
 
-    Related tools: routing_status, bgp_updates, visibility
+    Combine with routing status or recent BGP update data to compare
+    live paths against long-term behavior.
     """
     logger.info("looking_glass called for %s", resource)
     client = get_client(ctx)
