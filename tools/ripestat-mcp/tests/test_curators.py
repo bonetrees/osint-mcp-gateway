@@ -265,6 +265,7 @@ class TestCurateAsRoutingConsistency:
             {"peer": 1, "in_bgp": True, "in_whois": True},
             {"peer": 2, "in_bgp": True, "in_whois": False},
             {"peer": 3, "in_bgp": False, "in_whois": True},
+            {"peer": 4, "in_bgp": False, "in_whois": False},
         ]
         raw = {
             "resource": "3333",
@@ -275,7 +276,10 @@ class TestCurateAsRoutingConsistency:
         }
         result = _curate_as_routing_consistency(raw)
         s = result["imports_summary"]
-        assert s["in_both"] + s["bgp_only"] + s["whois_only"] == s["total"]
+        assert (
+            s["in_both"] + s["bgp_only"] + s["whois_only"] + s["neither"] == s["total"]
+        )
+        assert s["neither"] == 1
 
     def test_prefix_capping(self) -> None:
         prefixes = [

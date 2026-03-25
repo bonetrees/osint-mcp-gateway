@@ -25,6 +25,7 @@ def _summarise_peers(peers: list[dict]) -> tuple[dict, list[dict]]:
     in_both = 0
     bgp_only = 0
     whois_only = 0
+    neither = 0
     inconsistent: list[dict] = []
 
     for p in peers:
@@ -36,6 +37,8 @@ def _summarise_peers(peers: list[dict]) -> tuple[dict, list[dict]]:
             bgp_only += 1
         elif in_whois:
             whois_only += 1
+        else:
+            neither += 1
         if in_bgp != in_whois:
             inconsistent.append(
                 {
@@ -50,6 +53,7 @@ def _summarise_peers(peers: list[dict]) -> tuple[dict, list[dict]]:
         "in_both": in_both,
         "bgp_only": bgp_only,
         "whois_only": whois_only,
+        "neither": neither,
     }
     return summary, inconsistent[:_MAX_INCONSISTENT]
 
