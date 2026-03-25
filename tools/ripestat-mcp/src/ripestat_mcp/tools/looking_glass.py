@@ -37,7 +37,7 @@ def _curate_looking_glass(raw: dict, resource: str) -> dict:
             route: dict = {
                 "prefix": peer.get("prefix", ""),
                 "as_path": peer.get("as_path", ""),
-                "origin_asn": peer.get("asn_origin", ""),
+                "origin_asn": str(peer.get("asn_origin") or ""),
                 "next_hop": peer.get("next_hop", ""),
                 "peer": peer.get("peer", ""),
                 "last_updated": peer.get("last_updated", ""),
