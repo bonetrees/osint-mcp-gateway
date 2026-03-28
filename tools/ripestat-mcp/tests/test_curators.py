@@ -1053,7 +1053,7 @@ class TestCurateHistoricalWhois:
             "type": "aut-num",
             "num_versions": 50,
             "versions": [
-                {"version": i, "from_time": f"2026-01-{i:02d}", "to_time": ""}
+                {"version": i, "from_time": "2026-01-01T00:00:00", "to_time": "2026-03-01T00:00:00"}
                 for i in range(50)
             ],
         }

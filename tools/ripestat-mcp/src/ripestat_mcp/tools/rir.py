@@ -24,7 +24,7 @@ def _curate_rir(raw: dict) -> dict:
     rirs = raw.get("rirs") or []
     return {
         "resource": raw.get("resource", ""),
-        "query_time": raw.get("query_endtime") or raw.get("latest", ""),
+        "query_time": raw.get("query_endtime", raw.get("latest", "")),
         "rirs": [
             {
                 "rir": r.get("rir", ""),
