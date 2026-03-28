@@ -1,4 +1,4 @@
-"""network_info — containing prefix and ASN for an IP address."""
+"""network_info — containing prefix and ASN for an IP address or prefix."""
 
 import httpx
 from fastmcp import Context

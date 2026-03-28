@@ -89,8 +89,8 @@ async def visibility(ctx: Context, resource: ResourceStr) -> dict:
     """Check how visible a prefix is across RIPE RIS route collectors.
 
     Shows which BGP route collectors see the prefix and how many
-    full-table peers at each collector can reach it. Includes a
-    summary of full/partial/no visibility across all collectors.
+    full-table peers at each collector can reach it. Includes an
+    IPv4-based summary of full/partial/no visibility across all collectors.
 
     Examples:
         - resource: "193.0.0.0/21" — RIPE NCC prefix
