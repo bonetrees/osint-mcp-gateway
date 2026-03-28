@@ -53,7 +53,8 @@ async def iana_registry_info(ctx: Context, resource: ResourceStr) -> dict:
 
     Shows the top-level IANA allocation data including which RIR
     received the delegation, special-purpose registry entries, and
-    WHOIS server information.
+    WHOIS server information. Returns up to 10 entries with a total
+    count.
 
     Examples:
         - resource: "8.8.8.8" — IANA IPv4 delegation to ARIN

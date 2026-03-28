@@ -51,8 +51,9 @@ async def rir_geo(ctx: Context, resource: ResourceStr) -> dict:
     """Get country-level geolocation based on RIR allocation data.
 
     Shows where a resource is registered according to the responsible
-    RIR. More authoritative than IP geolocation databases for
-    determining registration country.
+    RIR. Returns up to 50 locations with a total count. More
+    authoritative than IP geolocation databases for determining
+    registration country.
 
     Examples:
         - resource: "8.8.8.8" — registered in US (ARIN)
