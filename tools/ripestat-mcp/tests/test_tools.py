@@ -1,4 +1,4 @@
-"""Integration tests for Phase 2 BGP/routing tools via FastMCP client."""
+"""Integration tests for tools via FastMCP client."""
 
 import httpx
 import pytest
@@ -434,3 +434,239 @@ class TestBgpUpdates:
             tool_client, "bgp_updates", {"resource": "3333"}
         )
         assert "429" in error
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Prefix / Network tools
+# ---------------------------------------------------------------------------
+
+
+class TestNetworkInfo:
+    """Integration tests for the network_info tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {"prefix": "8.8.8.0/24", "asns": ["15169"]}
+        result = await call_tool(tool_client, "network_info", {"resource": "8.8.8.8"})
+        assert result["resource"] == "8.8.8.8"
+        assert result["prefix"] == "8.8.8.0/24"
+        mock.query.assert_called_once_with("network-info", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "network_info", {"resource": "8.8.8.8"}
+        )
+        assert "network-info" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "network_info", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "network_info", {"resource": "8.8.8.8"}
+        )
+        assert "500" in error
+
+
+class TestAnnouncedPrefixes:
+    """Integration tests for the announced_prefixes tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "3333",
+            "query_endtime": "2026-03-24T16:00:00",
+            "prefixes": [
+                {"prefix": "193.0.0.0/21", "timelines": []},
+                {"prefix": "193.0.10.0/23", "timelines": []},
+            ],
+        }
+        result = await call_tool(
+            tool_client, "announced_prefixes", {"resource": "3333"}
+        )
+        assert result["total_prefixes"] == 2
+        assert "193.0.0.0/21" in result["prefixes"]
+
+    @pytest.mark.asyncio
+    async def test_as_prefix_stripped(self, tool_client) -> None:
+        """AS prefix should be stripped by ASNStr validation."""
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "3333",
+            "query_endtime": "",
+            "prefixes": [],
+        }
+        await call_tool(tool_client, "announced_prefixes", {"resource": "AS3333"})
+        mock.query.assert_called_once_with("announced-prefixes", {"resource": "3333"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "announced_prefixes", {"resource": "3333"}
+        )
+        assert "announced-prefixes" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "announced_prefixes", {"resource": "3333"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(503, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "service unavailable", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "announced_prefixes", {"resource": "3333"}
+        )
+        assert "503" in error
+
+
+class TestRelatedPrefixes:
+    """Integration tests for the related_prefixes tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-24T16:00:00",
+            "prefixes": [
+                {
+                    "prefix": "193.0.8.0/23",
+                    "origin_asn": "197000",
+                    "asn_name": "RIPE-NCC",
+                    "relationship": "Adjacency - Right",
+                },
+            ],
+        }
+        result = await call_tool(
+            tool_client, "related_prefixes", {"resource": "193.0.0.0/21"}
+        )
+        assert result["total_prefixes"] == 1
+        assert result["prefixes"][0]["relationship"] == "Adjacency - Right"
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "related_prefixes", {"resource": "193.0.0.0/21"}
+        )
+        assert "related-prefixes" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "related_prefixes", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(502, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "bad gateway", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "related_prefixes", {"resource": "193.0.0.0/21"}
+        )
+        assert "502" in error
+
+
+class TestVisibility:
+    """Integration tests for the visibility tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-24T16:00:00",
+            "visibilities": [
+                {
+                    "probe": {
+                        "name": "RRC00",
+                        "city": "Amsterdam",
+                        "country": "Netherlands",
+                        "ixp": "AMS-IX",
+                        "latitude": 0.0,
+                        "longitude": 0.0,
+                        "ipv4_peer_count": 40,
+                        "ipv6_peer_count": 0,
+                    },
+                    "ipv4_full_table_peer_count": 40,
+                    "ipv4_full_table_peers_not_seeing": [],
+                    "ipv6_full_table_peer_count": 0,
+                    "ipv6_full_table_peers_not_seeing": [],
+                },
+            ],
+        }
+        result = await call_tool(
+            tool_client, "visibility", {"resource": "193.0.0.0/21"}
+        )
+        assert result["total_rrcs"] == 1
+        assert result["summary"]["ipv4_full_visibility"] == 1
+        assert result["rrcs"][0]["ipv4_peers_seeing"] == 40
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "visibility", {"resource": "193.0.0.0/21"}
+        )
+        assert "visibility" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "visibility", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "visibility", {"resource": "193.0.0.0/21"}
+        )
+        assert "500" in error

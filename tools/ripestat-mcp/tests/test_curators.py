@@ -1,10 +1,14 @@
-"""Pure function tests for Phase 2 BGP/routing tool curators."""
+"""Pure function tests for tool curators."""
 
 from ripestat_mcp.tools.routing_status import _curate_routing_status
 from ripestat_mcp.tools.asn_neighbours import _curate_asn_neighbours
 from ripestat_mcp.tools.as_routing_consistency import _curate_as_routing_consistency
 from ripestat_mcp.tools.looking_glass import _curate_looking_glass
 from ripestat_mcp.tools.bgp_updates import _curate_bgp_updates
+from ripestat_mcp.tools.network_info import _curate_network_info
+from ripestat_mcp.tools.announced_prefixes import _curate_announced_prefixes
+from ripestat_mcp.tools.related_prefixes import _curate_related_prefixes
+from ripestat_mcp.tools.visibility import _curate_visibility
 
 
 # ---------------------------------------------------------------------------
@@ -475,3 +479,244 @@ class TestCurateBgpUpdates:
         }
         result = _curate_bgp_updates(raw)
         assert "community" not in result["updates"][0]
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Prefix / Network curators
+# ---------------------------------------------------------------------------
+
+
+class TestCurateNetworkInfo:
+    """Tests for _curate_network_info."""
+
+    def test_normal_response(self) -> None:
+        raw = {"prefix": "8.8.8.0/24", "asns": ["15169"]}
+        result = _curate_network_info(raw, "8.8.8.8")
+        assert result["resource"] == "8.8.8.8"
+        assert result["prefix"] == "8.8.8.0/24"
+        assert result["asns"] == ["15169"]
+
+    def test_multiple_asns(self) -> None:
+        raw = {"prefix": "1.0.0.0/24", "asns": ["13335", "15169"]}
+        result = _curate_network_info(raw, "1.0.0.1")
+        assert len(result["asns"]) == 2
+
+    def test_empty_response(self) -> None:
+        raw = {"prefix": "", "asns": []}
+        result = _curate_network_info(raw, "10.0.0.1")
+        assert result["prefix"] == ""
+        assert result["asns"] == []
+
+
+class TestCurateAnnouncedPrefixes:
+    """Tests for _curate_announced_prefixes."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "3333",
+            "query_endtime": "2026-03-24T16:00:00",
+            "prefixes": [
+                {
+                    "prefix": "193.0.0.0/21",
+                    "timelines": [{"starttime": "a", "endtime": "b"}],
+                },
+                {
+                    "prefix": "193.0.10.0/23",
+                    "timelines": [{"starttime": "a", "endtime": "b"}],
+                },
+            ],
+        }
+        result = _curate_announced_prefixes(raw)
+        assert result["resource"] == "3333"
+        assert result["total_prefixes"] == 2
+        assert result["prefixes"] == ["193.0.0.0/21", "193.0.10.0/23"]
+        assert "timelines" not in str(result["prefixes"])
+
+    def test_prefix_capping(self) -> None:
+        raw = {
+            "resource": "15169",
+            "query_endtime": "",
+            "prefixes": [
+                {"prefix": f"10.{i}.0.0/16", "timelines": []} for i in range(60)
+            ],
+        }
+        result = _curate_announced_prefixes(raw)
+        assert len(result["prefixes"]) == 50
+        assert result["total_prefixes"] == 60
+
+    def test_empty_prefixes(self) -> None:
+        raw = {"resource": "99999", "query_endtime": "", "prefixes": []}
+        result = _curate_announced_prefixes(raw)
+        assert result["prefixes"] == []
+        assert result["total_prefixes"] == 0
+
+    def test_query_endtime_preserved(self) -> None:
+        raw = {
+            "resource": "3333",
+            "query_endtime": "2026-03-24T16:00:00",
+            "prefixes": [],
+        }
+        result = _curate_announced_prefixes(raw)
+        assert result["query_endtime"] == "2026-03-24T16:00:00"
+
+
+class TestCurateRelatedPrefixes:
+    """Tests for _curate_related_prefixes."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-24T16:00:00",
+            "prefixes": [
+                {
+                    "prefix": "192.255.128.0/17",
+                    "origin_asn": "54290",
+                    "asn_name": "HOSTWINDS",
+                    "relationship": "Adjacency - Left",
+                },
+                {
+                    "prefix": "193.0.8.0/23",
+                    "origin_asn": "197000",
+                    "asn_name": "RIPE-NCC",
+                    "relationship": "Adjacency - Right",
+                },
+            ],
+        }
+        result = _curate_related_prefixes(raw)
+        assert result["resource"] == "193.0.0.0/21"
+        assert result["total_prefixes"] == 2
+        assert len(result["prefixes"]) == 2
+        assert result["prefixes"][0]["relationship"] == "Adjacency - Left"
+
+    def test_prefix_capping(self) -> None:
+        raw = {
+            "resource": "8.8.8.0/24",
+            "query_time": "",
+            "prefixes": [
+                {
+                    "prefix": f"10.{i}.0.0/16",
+                    "origin_asn": str(i),
+                    "asn_name": "",
+                    "relationship": "",
+                }
+                for i in range(60)
+            ],
+        }
+        result = _curate_related_prefixes(raw)
+        assert len(result["prefixes"]) == 50
+        assert result["total_prefixes"] == 60
+
+    def test_empty_prefixes(self) -> None:
+        raw = {"resource": "10.0.0.0/8", "query_time": "", "prefixes": []}
+        result = _curate_related_prefixes(raw)
+        assert result["prefixes"] == []
+        assert result["total_prefixes"] == 0
+
+    def test_origin_asn_normalized_to_str(self) -> None:
+        raw = {
+            "resource": "8.8.8.0/24",
+            "query_time": "",
+            "prefixes": [
+                {
+                    "prefix": "8.8.0.0/16",
+                    "origin_asn": 15169,
+                    "asn_name": "GOOGLE",
+                    "relationship": "Less Specific",
+                },
+            ],
+        }
+        result = _curate_related_prefixes(raw)
+        assert result["prefixes"][0]["origin_asn"] == "15169"
+        assert isinstance(result["prefixes"][0]["origin_asn"], str)
+
+
+class TestCurateVisibility:
+    """Tests for _curate_visibility."""
+
+    def _make_rrc(self, name: str, peer_count: int = 10, not_seeing: int = 0) -> dict:
+        return {
+            "probe": {
+                "name": name,
+                "city": "TestCity",
+                "country": "TestCountry",
+                "ixp": "TestIXP",
+                "latitude": 0.0,
+                "longitude": 0.0,
+                "ipv4_peer_count": peer_count,
+                "ipv6_peer_count": 0,
+            },
+            "ipv4_full_table_peer_count": peer_count,
+            "ipv4_full_table_peers_not_seeing": [
+                f"10.0.0.{i}" for i in range(not_seeing)
+            ],
+            "ipv6_full_table_peer_count": 0,
+            "ipv6_full_table_peers_not_seeing": [],
+        }
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-24T16:00:00",
+            "visibilities": [self._make_rrc("RRC00"), self._make_rrc("RRC01")],
+        }
+        result = _curate_visibility(raw)
+        assert result["resource"] == "193.0.0.0/21"
+        assert result["total_rrcs"] == 2
+        assert result["summary"]["ipv4_full_visibility"] == 2
+        assert result["summary"]["ipv4_partial_visibility"] == 0
+        assert result["rrcs"][0]["ipv4_peers_seeing"] == 10
+
+    def test_partial_visibility(self) -> None:
+        raw = {
+            "resource": "10.0.0.0/8",
+            "query_time": "",
+            "visibilities": [
+                self._make_rrc("RRC00", peer_count=10, not_seeing=3),
+                self._make_rrc("RRC01", peer_count=10, not_seeing=10),
+                self._make_rrc("RRC02", peer_count=0, not_seeing=0),
+            ],
+        }
+        result = _curate_visibility(raw)
+        # RRC00: 7/10 seeing = partial, RRC01: 0/10 seeing = partial, RRC02: 0 peers = not_visible
+        assert result["summary"]["ipv4_partial_visibility"] == 2
+        assert result["summary"]["ipv4_not_visible"] == 1
+        assert result["rrcs"][0]["ipv4_peers_seeing"] == 7
+        assert result["rrcs"][0]["ipv4_peers_not_seeing"] == 3
+
+    def test_rrc_capping(self) -> None:
+        raw = {
+            "resource": "8.8.8.0/24",
+            "query_time": "",
+            "visibilities": [self._make_rrc(f"RRC{i:02d}") for i in range(30)],
+        }
+        result = _curate_visibility(raw)
+        assert result["total_rrcs"] == 30
+        assert len(result["rrcs"]) == 25
+        # Summary should reflect all 30, not just capped 25
+        assert result["summary"]["ipv4_full_visibility"] == 30
+
+    def test_empty_visibilities(self) -> None:
+        raw = {"resource": "10.0.0.0/8", "query_time": "", "visibilities": []}
+        result = _curate_visibility(raw)
+        assert result["total_rrcs"] == 0
+        assert result["rrcs"] == []
+        assert result["summary"]["ipv4_full_visibility"] == 0
+
+    def test_ipv6_included_when_nonzero(self) -> None:
+        rrc = self._make_rrc("RRC00")
+        rrc["ipv6_full_table_peer_count"] = 5
+        rrc["ipv6_full_table_peers_not_seeing"] = ["::1"]
+        raw = {"resource": "2001:db8::/32", "query_time": "", "visibilities": [rrc]}
+        result = _curate_visibility(raw)
+        assert result["rrcs"][0]["ipv6_peers_seeing"] == 4
+        assert result["rrcs"][0]["ipv6_full_table_peer_count"] == 5
+        assert result["rrcs"][0]["ipv6_peers_not_seeing"] == 1
+
+    def test_ipv6_excluded_when_zero(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "query_time": "",
+            "visibilities": [self._make_rrc("RRC00")],
+        }
+        result = _curate_visibility(raw)
+        assert "ipv6_peers_seeing" not in result["rrcs"][0]
