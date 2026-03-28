@@ -5,6 +5,10 @@ from ripestat_mcp.tools.asn_neighbours import _curate_asn_neighbours
 from ripestat_mcp.tools.as_routing_consistency import _curate_as_routing_consistency
 from ripestat_mcp.tools.looking_glass import _curate_looking_glass
 from ripestat_mcp.tools.bgp_updates import _curate_bgp_updates
+from ripestat_mcp.tools.network_info import _curate_network_info
+from ripestat_mcp.tools.announced_prefixes import _curate_announced_prefixes
+from ripestat_mcp.tools.related_prefixes import _curate_related_prefixes
+from ripestat_mcp.tools.visibility import _curate_visibility
 
 
 # ---------------------------------------------------------------------------
@@ -480,11 +484,6 @@ class TestCurateBgpUpdates:
 # ---------------------------------------------------------------------------
 # Phase 3: Prefix / Network curators
 # ---------------------------------------------------------------------------
-
-from ripestat_mcp.tools.network_info import _curate_network_info
-from ripestat_mcp.tools.announced_prefixes import _curate_announced_prefixes
-from ripestat_mcp.tools.related_prefixes import _curate_related_prefixes
-from ripestat_mcp.tools.visibility import _curate_visibility
 
 
 class TestCurateNetworkInfo:

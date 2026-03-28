@@ -22,10 +22,11 @@ def _curate_network_info(raw: dict, resource: str) -> dict:
     Returns:
         Curated dict with containing prefix and originating ASNs.
     """
+    asns_raw = raw.get("asns") or []
     return {
         "resource": resource,
         "prefix": raw.get("prefix", ""),
-        "asns": raw.get("asns") or [],
+        "asns": [str(asn) for asn in asns_raw if asn],
     }
 
 
