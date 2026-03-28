@@ -739,6 +739,7 @@ class TestRirGeo:
         }
         result = await call_tool(tool_client, "rir_geo", {"resource": "8.8.8.8"})
         assert result["locations"][0]["country"] == "US"
+        mock.query.assert_called_once_with("rir-geo", {"resource": "8.8.8.8"})
 
     @pytest.mark.asyncio
     async def test_api_error(self, tool_client) -> None:
@@ -796,6 +797,9 @@ class TestIanaRegistryInfo:
         )
         assert result["total_entries"] == 1
         assert result["entries"][0]["whois_server"] == "whois.arin.net"
+        mock.query.assert_called_once_with(
+            "iana-registry-info", {"resource": "8.8.8.8"}
+        )
 
     @pytest.mark.asyncio
     async def test_api_error(self, tool_client) -> None:
@@ -859,6 +863,9 @@ class TestAddressSpaceHierarchy:
         assert result["rir"] == "ripe"
         assert len(result["exact"]) == 1
         assert result["exact"][0]["netname"] == "RIPE-NCC"
+        mock.query.assert_called_once_with(
+            "address-space-hierarchy", {"resource": "193.0.0.0/21"}
+        )
 
     @pytest.mark.asyncio
     async def test_success_empty_exact(self, tool_client) -> None:
@@ -930,6 +937,9 @@ class TestHistoricalWhois:
         assert result["database"] == "RIPE"
         assert result["object_type"] == "inetnum"
         assert result["num_versions"] == 17
+        mock.query.assert_called_once_with(
+            "historical-whois", {"resource": "193.0.0.0/21"}
+        )
 
     @pytest.mark.asyncio
     async def test_success_empty_versions(self, tool_client) -> None:

@@ -49,7 +49,7 @@ async def rir(ctx: Context, resource: ResourceStr) -> dict:
 
     Examples:
         - resource: "8.8.8.8" — Google DNS (ARIN)
-        - resource: "AS3333" — RIPE NCC (RIPE NCC)
+        - resource: "AS3333" — RIPE NCC
 
     Use to determine which regional database to query for more
     detailed registration information.
