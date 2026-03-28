@@ -17,7 +17,7 @@ _MAX_RRCS = 25
 def _curate_rrc(v: dict) -> dict:
     """Curate a single RRC visibility entry."""
     probe = v.get("probe") or {}
-    ipv4_peer_count = v.get("ipv4_full_table_peer_count", 0)
+    ipv4_peer_count = v.get("ipv4_full_table_peer_count") or 0
     ipv4_not_seeing = len(v.get("ipv4_full_table_peers_not_seeing") or [])
 
     rrc: dict = {
@@ -25,15 +25,15 @@ def _curate_rrc(v: dict) -> dict:
         "city": probe.get("city", ""),
         "country": probe.get("country", ""),
         "ixp": probe.get("ixp", ""),
-        "ipv4_peers_seeing": ipv4_peer_count - ipv4_not_seeing,
+        "ipv4_peers_seeing": max(ipv4_peer_count - ipv4_not_seeing, 0),
         "ipv4_full_table_peer_count": ipv4_peer_count,
         "ipv4_peers_not_seeing": ipv4_not_seeing,
     }
 
-    ipv6_peer_count = v.get("ipv6_full_table_peer_count", 0)
+    ipv6_peer_count = v.get("ipv6_full_table_peer_count") or 0
     if ipv6_peer_count > 0:
         ipv6_not_seeing = len(v.get("ipv6_full_table_peers_not_seeing") or [])
-        rrc["ipv6_peers_seeing"] = ipv6_peer_count - ipv6_not_seeing
+        rrc["ipv6_peers_seeing"] = max(ipv6_peer_count - ipv6_not_seeing, 0)
         rrc["ipv6_full_table_peer_count"] = ipv6_peer_count
         rrc["ipv6_peers_not_seeing"] = ipv6_not_seeing
 
@@ -57,7 +57,7 @@ def _curate_visibility(raw: dict) -> dict:
     not_visible = 0
 
     for v in visibilities:
-        peer_count = v.get("ipv4_full_table_peer_count", 0)
+        peer_count = v.get("ipv4_full_table_peer_count") or 0
         not_seeing = len(v.get("ipv4_full_table_peers_not_seeing") or [])
         seeing = peer_count - not_seeing
         if peer_count == 0:
