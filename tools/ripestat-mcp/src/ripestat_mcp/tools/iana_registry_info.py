@@ -38,7 +38,7 @@ def _curate_iana_registry_info(raw: dict) -> dict:
 
     return {
         "resource": raw.get("resource", ""),
-        "total_entries": raw.get("returned") or len(resources),
+        "total_entries": raw.get("returned", len(resources)),
         "entries": entries,
     }
 

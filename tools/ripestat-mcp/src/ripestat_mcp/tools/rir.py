@@ -45,7 +45,7 @@ async def rir(ctx: Context, resource: ResourceStr) -> dict:
     """Identify which Regional Internet Registry manages a resource.
 
     Quick lookup to determine the responsible RIR (RIPE NCC, ARIN,
-    APNIC, LACNIC, or AfriNIC) for an IP, prefix, or ASN.
+    APNIC, LACNIC, or AFRINIC) for an IP, prefix, or ASN.
 
     Examples:
         - resource: "8.8.8.8" — Google DNS (ARIN)
