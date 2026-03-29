@@ -37,7 +37,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
 | **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 23 (2 local + 21 proxied) | 9000 | None |
 
-| RIPEStat | `ripestat_mcp` | v0.1.0 — Phase 3 complete, 160 tests | 9 (22 planned) | 9106 | None |
+| RIPEStat | `ripestat_mcp` | v0.1.0 — Phase 4 complete, 206 tests | 14 (22 planned) | 9106 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
