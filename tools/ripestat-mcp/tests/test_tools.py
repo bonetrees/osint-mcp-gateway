@@ -670,3 +670,320 @@ class TestVisibility:
             tool_client, "visibility", {"resource": "193.0.0.0/21"}
         )
         assert "500" in error
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Registration / Allocation tools
+# ---------------------------------------------------------------------------
+
+
+class TestRir:
+    """Integration tests for the rir tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "8.8.8.8/32",
+            "query_endtime": "2026-03-26T00:00:00",
+            "rirs": [
+                {"rir": "ARIN", "first_time": "2026-03-26", "last_time": "2026-03-26"},
+            ],
+        }
+        result = await call_tool(tool_client, "rir", {"resource": "8.8.8.8"})
+        assert result["rirs"][0]["rir"] == "ARIN"
+        mock.query.assert_called_once_with("rir", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "rir", {"resource": "8.8.8.8"}
+        )
+        assert "rir" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "rir", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "rir", {"resource": "8.8.8.8"}
+        )
+        assert "500" in error
+
+
+class TestRirGeo:
+    """Integration tests for the rir_geo tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "located_resources": [{"resource": "8.8.8.0/24", "location": "US"}],
+            "result_time": "2026-03-26T00:00:00",
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = await call_tool(tool_client, "rir_geo", {"resource": "8.8.8.8"})
+        assert result["locations"][0]["country"] == "US"
+        mock.query.assert_called_once_with("rir-geo", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "rir_geo", {"resource": "8.8.8.8"}
+        )
+        assert "rir-geo" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "rir_geo", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(502, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "bad gateway", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "rir_geo", {"resource": "8.8.8.8"}
+        )
+        assert "502" in error
+
+
+class TestIanaRegistryInfo:
+    """Integration tests for the iana_registry_info tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "8.8.8.8",
+            "returned": 1,
+            "resources": [
+                {
+                    "resource": "8.0.0.0/8",
+                    "type_properties": ["ip", "v4"],
+                    "description": "Administered by ARIN",
+                    "details": {"WHOIS": "whois.arin.net"},
+                    "source": "IANA IPv4 Registry",
+                },
+            ],
+        }
+        result = await call_tool(
+            tool_client, "iana_registry_info", {"resource": "8.8.8.8"}
+        )
+        assert result["total_entries"] == 1
+        assert result["entries"][0]["whois_server"] == "whois.arin.net"
+        mock.query.assert_called_once_with(
+            "iana-registry-info", {"resource": "8.8.8.8"}
+        )
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "iana_registry_info", {"resource": "8.8.8.8"}
+        )
+        assert "iana-registry-info" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "iana_registry_info", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(503, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "service unavailable", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "iana_registry_info", {"resource": "8.8.8.8"}
+        )
+        assert "503" in error
+
+
+class TestAddressSpaceHierarchy:
+    """Integration tests for the address_space_hierarchy tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "rir": "ripe",
+            "query_time": "2026-03-28T00:00:00",
+            "exact": [
+                {
+                    "inetnum": "193.0.0.0 - 193.0.7.255",
+                    "netname": "RIPE-NCC",
+                    "descr": "RIPE NCC",
+                    "country": "NL",
+                    "status": "ASSIGNED PA",
+                    "created": "2003-01-01",
+                    "last-modified": "2026-01-01",
+                },
+            ],
+            "less_specific": [],
+            "more_specific": [],
+        }
+        result = await call_tool(
+            tool_client, "address_space_hierarchy", {"resource": "193.0.0.0/21"}
+        )
+        assert result["rir"] == "ripe"
+        assert len(result["exact"]) == 1
+        assert result["exact"][0]["netname"] == "RIPE-NCC"
+        mock.query.assert_called_once_with(
+            "address-space-hierarchy", {"resource": "193.0.0.0/21"}
+        )
+
+    @pytest.mark.asyncio
+    async def test_success_empty_exact(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "8.8.8.0/24",
+            "rir": "arin",
+            "query_time": "",
+            "exact": [],
+            "less_specific": [],
+            "more_specific": [],
+        }
+        result = await call_tool(
+            tool_client, "address_space_hierarchy", {"resource": "8.8.8.0/24"}
+        )
+        assert result["exact"] == []
+        assert result["total_exact"] == 0
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "address_space_hierarchy", {"resource": "193.0.0.0/21"}
+        )
+        assert "address-space-hierarchy" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "address_space_hierarchy", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "address_space_hierarchy", {"resource": "193.0.0.0/21"}
+        )
+        assert "500" in error
+
+
+class TestHistoricalWhois:
+    """Integration tests for the historical_whois tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "database": "RIPE",
+            "type": "inetnum",
+            "num_versions": 17,
+            "versions": [
+                {"version": 19, "from_time": "2026-03-19", "to_time": "2026-03-28"},
+            ],
+        }
+        result = await call_tool(
+            tool_client, "historical_whois", {"resource": "193.0.0.0/21"}
+        )
+        assert result["database"] == "RIPE"
+        assert result["object_type"] == "inetnum"
+        assert result["num_versions"] == 17
+        mock.query.assert_called_once_with(
+            "historical-whois", {"resource": "193.0.0.0/21"}
+        )
+
+    @pytest.mark.asyncio
+    async def test_success_empty_versions(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "8.8.8.8",
+            "database": "",
+            "type": "",
+            "num_versions": 0,
+            "versions": [],
+        }
+        result = await call_tool(
+            tool_client, "historical_whois", {"resource": "8.8.8.8"}
+        )
+        assert result["versions"] == []
+        assert result["num_versions"] == 0
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "historical_whois", {"resource": "193.0.0.0/21"}
+        )
+        assert "historical-whois" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "historical_whois", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(429, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "too many requests", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "historical_whois", {"resource": "193.0.0.0/21"}
+        )
+        assert "429" in error

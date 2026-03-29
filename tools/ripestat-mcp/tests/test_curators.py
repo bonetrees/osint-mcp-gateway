@@ -9,6 +9,11 @@ from ripestat_mcp.tools.network_info import _curate_network_info
 from ripestat_mcp.tools.announced_prefixes import _curate_announced_prefixes
 from ripestat_mcp.tools.related_prefixes import _curate_related_prefixes
 from ripestat_mcp.tools.visibility import _curate_visibility
+from ripestat_mcp.tools.rir import _curate_rir
+from ripestat_mcp.tools.rir_geo import _curate_rir_geo
+from ripestat_mcp.tools.iana_registry_info import _curate_iana_registry_info
+from ripestat_mcp.tools.address_space_hierarchy import _curate_address_space_hierarchy
+from ripestat_mcp.tools.historical_whois import _curate_historical_whois
 
 
 # ---------------------------------------------------------------------------
@@ -720,3 +725,374 @@ class TestCurateVisibility:
         }
         result = _curate_visibility(raw)
         assert "ipv6_peers_seeing" not in result["rrcs"][0]
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Registration / Allocation curators
+# ---------------------------------------------------------------------------
+
+
+class TestCurateRir:
+    """Tests for _curate_rir."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "8.8.8.8/32",
+            "query_endtime": "2026-03-26T00:00:00",
+            "rirs": [
+                {"rir": "ARIN", "first_time": "2026-03-26", "last_time": "2026-03-26"},
+            ],
+        }
+        result = _curate_rir(raw)
+        assert result["resource"] == "8.8.8.8/32"
+        assert len(result["rirs"]) == 1
+        assert result["rirs"][0]["rir"] == "ARIN"
+        assert result["query_time"] == "2026-03-26T00:00:00"
+
+    def test_multiple_rirs(self) -> None:
+        raw = {
+            "resource": "1.0.0.0/8",
+            "query_endtime": "",
+            "rirs": [
+                {"rir": "APNIC", "first_time": "2010-01-01", "last_time": "2026-01-01"},
+                {"rir": "ARIN", "first_time": "1990-01-01", "last_time": "2009-12-31"},
+            ],
+        }
+        result = _curate_rir(raw)
+        assert len(result["rirs"]) == 2
+
+    def test_empty_rirs(self) -> None:
+        raw = {"resource": "unknown", "rirs": []}
+        result = _curate_rir(raw)
+        assert result["rirs"] == []
+
+    def test_missing_fields(self) -> None:
+        raw = {}
+        result = _curate_rir(raw)
+        assert result["resource"] == ""
+        assert result["rirs"] == []
+        assert result["query_time"] == ""
+
+
+class TestCurateRirGeo:
+    """Tests for _curate_rir_geo."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "located_resources": [
+                {"resource": "8.8.8.0/24", "location": "US"},
+            ],
+            "result_time": "2026-03-26T00:00:00",
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = _curate_rir_geo(raw)
+        assert result["resource"] == "8.8.8.8"
+        assert result["total_locations"] == 1
+        assert result["locations"][0]["country"] == "US"
+        assert "location" not in result["locations"][0]
+
+    def test_multiple_locations(self) -> None:
+        raw = {
+            "located_resources": [
+                {"resource": "1.0.0.0/24", "location": "AU"},
+                {"resource": "1.0.1.0/24", "location": "CN"},
+            ],
+            "result_time": "",
+            "parameters": {"resource": "1.0.0.0/16"},
+        }
+        result = _curate_rir_geo(raw)
+        assert result["total_locations"] == 2
+        assert result["locations"][1]["country"] == "CN"
+
+    def test_empty_locations(self) -> None:
+        raw = {
+            "located_resources": [],
+            "result_time": "",
+            "parameters": {"resource": "10.0.0.0/8"},
+        }
+        result = _curate_rir_geo(raw)
+        assert result["locations"] == []
+        assert result["total_locations"] == 0
+
+    def test_resource_from_parameters(self) -> None:
+        raw = {
+            "located_resources": [{"resource": "8.8.8.0/24", "location": "US"}],
+            "result_time": "",
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = _curate_rir_geo(raw)
+        assert result["resource"] == "8.8.8.8"
+
+
+class TestCurateIanaRegistryInfo:
+    """Tests for _curate_iana_registry_info."""
+
+    def test_normal_ip(self) -> None:
+        raw = {
+            "resource": "8.8.8.8",
+            "returned": 1,
+            "resources": [
+                {
+                    "resource": "8.0.0.0/8",
+                    "type_properties": ["ip", "v4", "prefix"],
+                    "description": "Administered by ARIN",
+                    "details": {"WHOIS": "whois.arin.net"},
+                    "source": "IANA IPv4 Address Space Registry",
+                },
+            ],
+        }
+        result = _curate_iana_registry_info(raw)
+        assert result["resource"] == "8.8.8.8"
+        assert result["total_entries"] == 1
+        assert result["entries"][0]["whois_server"] == "whois.arin.net"
+        assert result["entries"][0]["description"] == "Administered by ARIN"
+
+    def test_normal_asn(self) -> None:
+        raw = {
+            "resource": "3333",
+            "returned": 2,
+            "resources": [
+                {
+                    "resource": "3154-3353",
+                    "type_properties": ["asn", "range"],
+                    "description": "Assigned by RIPE NCC",
+                    "details": {"WHOIS": "whois.ripe.net"},
+                    "source": "IANA 16-bit ASN Registry",
+                },
+                {
+                    "resource": "3154-3353",
+                    "type_properties": ["asn", "range"],
+                    "description": "Assigned by RIPE NCC",
+                    "details": {},
+                    "source": "IANA 32-bit ASN Registry",
+                },
+            ],
+        }
+        result = _curate_iana_registry_info(raw)
+        assert result["total_entries"] == 2
+        assert len(result["entries"]) == 2
+
+    def test_capping(self) -> None:
+        raw = {
+            "resource": "test",
+            "returned": 15,
+            "resources": [
+                {
+                    "resource": f"entry-{i}",
+                    "type_properties": [],
+                    "description": "",
+                    "details": {},
+                    "source": "",
+                }
+                for i in range(15)
+            ],
+        }
+        result = _curate_iana_registry_info(raw)
+        assert len(result["entries"]) == 10
+        assert result["total_entries"] == 15
+
+    def test_empty_resources(self) -> None:
+        raw = {"resource": "unknown", "returned": 0, "resources": []}
+        result = _curate_iana_registry_info(raw)
+        assert result["entries"] == []
+        assert result["total_entries"] == 0
+
+    def test_missing_details(self) -> None:
+        raw = {
+            "resource": "test",
+            "returned": 1,
+            "resources": [
+                {
+                    "resource": "test",
+                    "type_properties": [],
+                    "description": "test",
+                    "source": "test",
+                },
+            ],
+        }
+        result = _curate_iana_registry_info(raw)
+        assert result["entries"][0]["whois_server"] == ""
+
+
+class TestCurateAddressSpaceHierarchy:
+    """Tests for _curate_address_space_hierarchy."""
+
+    def _make_inetnum(self, inetnum: str, netname: str = "TEST") -> dict:
+        return {
+            "inetnum": inetnum,
+            "netname": netname,
+            "descr": "Test description",
+            "country": "NL",
+            "status": "ASSIGNED PA",
+            "created": "2003-01-01T00:00:00Z",
+            "last-modified": "2026-01-01T00:00:00Z",
+            "remarks": "Long remarks that should be dropped",
+            "admin-c": "ADMIN-RIPE",
+            "tech-c": "TECH-RIPE",
+            "mnt-by": "MNT-RIPE",
+            "org": "ORG-TEST",
+        }
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "rir": "ripe",
+            "query_time": "2026-03-28T00:00:00",
+            "exact": [self._make_inetnum("193.0.0.0 - 193.0.7.255", "RIPE-NCC")],
+            "less_specific": [self._make_inetnum("193.0.0.0 - 193.0.255.255")],
+            "more_specific": [self._make_inetnum("193.0.0.0 - 193.0.0.255")],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        assert result["resource"] == "193.0.0.0/21"
+        assert result["rir"] == "ripe"
+        assert len(result["exact"]) == 1
+        assert result["exact"][0]["netname"] == "RIPE-NCC"
+        assert result["exact"][0]["description"] == "Test description"
+        assert "remarks" not in result["exact"][0]
+        assert "admin-c" not in result["exact"][0]
+
+    def test_empty_exact(self) -> None:
+        raw = {
+            "resource": "8.8.8.0/24",
+            "rir": "arin",
+            "query_time": "",
+            "exact": [],
+            "less_specific": [self._make_inetnum("NON-RIPE-BLOCK")],
+            "more_specific": [],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        assert result["exact"] == []
+        assert result["total_exact"] == 0
+        assert len(result["less_specific"]) == 1
+
+    def test_more_specific_capping(self) -> None:
+        raw = {
+            "resource": "10.0.0.0/8",
+            "rir": "ripe",
+            "query_time": "",
+            "exact": [],
+            "less_specific": [],
+            "more_specific": [self._make_inetnum(f"10.0.{i}.0/24") for i in range(30)],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        assert len(result["more_specific"]) == 20
+        assert result["total_more_specific"] == 30
+
+    def test_empty_all_lists(self) -> None:
+        raw = {
+            "resource": "10.0.0.0/8",
+            "rir": "",
+            "query_time": "",
+            "exact": [],
+            "less_specific": [],
+            "more_specific": [],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        assert result["exact"] == []
+        assert result["less_specific"] == []
+        assert result["more_specific"] == []
+
+    def test_field_extraction(self) -> None:
+        obj = self._make_inetnum("193.0.0.0 - 193.0.7.255", "RIPE-NCC")
+        raw = {
+            "resource": "193.0.0.0/21",
+            "rir": "ripe",
+            "query_time": "",
+            "exact": [obj],
+            "less_specific": [],
+            "more_specific": [],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        e = result["exact"][0]
+        assert e["inetnum"] == "193.0.0.0 - 193.0.7.255"
+        assert e["country"] == "NL"
+        assert e["status"] == "ASSIGNED PA"
+        assert e["last_modified"] == "2026-01-01T00:00:00Z"
+
+    def test_total_counts(self) -> None:
+        raw = {
+            "resource": "test",
+            "rir": "ripe",
+            "query_time": "",
+            "exact": [self._make_inetnum("a"), self._make_inetnum("b")],
+            "less_specific": [self._make_inetnum("c")],
+            "more_specific": [self._make_inetnum(f"d{i}") for i in range(5)],
+        }
+        result = _curate_address_space_hierarchy(raw)
+        assert result["total_exact"] == 2
+        assert result["total_less_specific"] == 1
+        assert result["total_more_specific"] == 5
+
+
+class TestCurateHistoricalWhois:
+    """Tests for _curate_historical_whois."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "database": "RIPE",
+            "type": "inetnum",
+            "num_versions": 17,
+            "versions": [
+                {"version": 19, "from_time": "2026-03-19", "to_time": "2026-03-28"},
+                {"version": 18, "from_time": "2026-01-01", "to_time": "2026-03-19"},
+            ],
+        }
+        result = _curate_historical_whois(raw)
+        assert result["resource"] == "193.0.0.0/21"
+        assert result["database"] == "RIPE"
+        assert result["object_type"] == "inetnum"
+        assert result["num_versions"] == 17
+        assert len(result["versions"]) == 2
+        assert result["versions"][0]["version"] == 19
+
+    def test_version_capping(self) -> None:
+        raw = {
+            "resource": "AS3333",
+            "database": "RIPE",
+            "type": "aut-num",
+            "num_versions": 50,
+            "versions": [
+                {
+                    "version": i,
+                    "from_time": "2026-01-01T00:00:00",
+                    "to_time": "2026-03-01T00:00:00",
+                }
+                for i in range(50)
+            ],
+        }
+        result = _curate_historical_whois(raw)
+        assert len(result["versions"]) == 30
+        assert result["num_versions"] == 50
+
+    def test_empty_versions(self) -> None:
+        raw = {
+            "resource": "8.8.8.8",
+            "database": "",
+            "type": "",
+            "num_versions": 0,
+            "versions": [],
+        }
+        result = _curate_historical_whois(raw)
+        assert result["versions"] == []
+        assert result["num_versions"] == 0
+
+    def test_object_type_preserved(self) -> None:
+        raw = {
+            "resource": "AS3333",
+            "database": "RIPE",
+            "type": "aut-num",
+            "num_versions": 5,
+            "versions": [],
+        }
+        result = _curate_historical_whois(raw)
+        assert result["object_type"] == "aut-num"
+
+    def test_missing_fields(self) -> None:
+        raw = {}
+        result = _curate_historical_whois(raw)
+        assert result["resource"] == ""
+        assert result["database"] == ""
+        assert result["object_type"] == ""
+        assert result["num_versions"] == 0
+        assert result["versions"] == []
