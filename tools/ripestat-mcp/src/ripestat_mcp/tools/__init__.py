@@ -13,6 +13,7 @@ from .dns_chain import dns_chain
 from .historical_whois import historical_whois
 from .iana_registry_info import iana_registry_info
 from .looking_glass import looking_glass
+from .maxmind_geo_lite import maxmind_geo_lite
 from .network_info import network_info
 from .related_prefixes import related_prefixes
 from .reverse_dns import reverse_dns
@@ -21,6 +22,8 @@ from .reverse_dns_ip import reverse_dns_ip
 from .rir import rir
 from .rir_geo import rir_geo
 from .routing_status import routing_status
+from .rpki_history import rpki_history
+from .rpki_validation import rpki_validation
 from .visibility import visibility
 
 __all__ = [
@@ -34,6 +37,7 @@ __all__ = [
     "historical_whois",
     "iana_registry_info",
     "looking_glass",
+    "maxmind_geo_lite",
     "network_info",
     "related_prefixes",
     "reverse_dns",
@@ -42,5 +46,7 @@ __all__ = [
     "rir",
     "rir_geo",
     "routing_status",
+    "rpki_history",
+    "rpki_validation",
     "visibility",
 ]
