@@ -32,6 +32,11 @@ BACKENDS: dict[str, dict] = {
         "display_name": "WHOIS",
         "description": "RDAP-based domain, IP, ASN, and prefix registration data",
     },
+    "ripestat": {
+        "url": os.getenv("RIPESTAT_MCP_URL", "http://ripestat:8000/mcp"),
+        "display_name": "RIPEStat",
+        "description": "BGP routing, prefix analysis, DNS delegation, and RPKI validation via RIPE NCC",
+    },
 }
 
 

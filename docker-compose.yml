@@ -41,6 +41,16 @@ services:
     restart: unless-stopped
     read_only: true
 
+  # RIPEStat MCP Server
+  ripestat:
+    build: ./tools/ripestat-mcp
+    ports:
+      - "127.0.0.1:9106:8000"
+    environment:
+      - RIPESTAT_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
+
   # OSINT Gateway — aggregates all backends
   osint-gateway:
     build: ./tools/osint-gateway
@@ -52,10 +62,12 @@ services:
       - DNS_MCP_URL=http://dns-osint:8000/mcp
       - VT_MCP_URL=http://virustotal:8000/mcp
       - WHOIS_MCP_URL=http://whois:8000/mcp
+      - RIPESTAT_MCP_URL=http://ripestat:8000/mcp
     depends_on:
       - shodan
       - dns-osint
       - virustotal
       - whois
+      - ripestat
     restart: unless-stopped
     read_only: true
