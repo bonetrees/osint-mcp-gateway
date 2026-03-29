@@ -7,7 +7,7 @@ from fastmcp.exceptions import ToolError
 from ..client import RIPEStatAPIError
 from ..logging_config import setup_logging
 from ..server import get_client, mcp
-from ..validation_types import ResourceStr
+from ..validation_types import PrefixStr, ResourceStr
 
 logger = setup_logging("ripestat-mcp.tools.rpki_validation")
 
@@ -52,7 +52,7 @@ def _curate_rpki_validation(raw: dict) -> dict:
 async def rpki_validation(
     ctx: Context,
     resource: ResourceStr,
-    prefix: str | None = None,
+    prefix: PrefixStr | None = None,
 ) -> dict:
     """Validate a prefix-ASN pair against RPKI ROAs.
 
@@ -78,7 +78,8 @@ async def rpki_validation(
 
     client = get_client(ctx)
     params: dict = {"resource": resource}
-    if prefix is not None:
+    # Only include prefix when resource is an ASN; ignored for prefix resources
+    if resource.isdigit() and prefix is not None:
         params["prefix"] = prefix
 
     try:

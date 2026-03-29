@@ -1388,10 +1388,31 @@ class TestRpkiValidation:
     @pytest.mark.asyncio
     async def test_missing_prefix_for_asn(self, tool_client) -> None:
         """ASN without prefix should raise ToolError before querying."""
+        _, mock = tool_client
         error = await call_tool_expect_error(
             tool_client, "rpki_validation", {"resource": "3333"}
         )
         assert "prefix parameter is required" in error
+        mock.query.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_prefix_ignored_for_prefix_resource(self, tool_client) -> None:
+        """When resource is a prefix, the prefix param should be ignored."""
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "prefix": "193.0.0.0/21",
+            "status": "valid",
+            "validator": "routinator",
+            "validating_roas": [],
+        }
+        await call_tool(
+            tool_client,
+            "rpki_validation",
+            {"resource": "193.0.0.0/21", "prefix": "10.0.0.0/8"},
+        )
+        call_args = mock.query.call_args
+        assert "prefix" not in call_args[0][1]
 
     @pytest.mark.asyncio
     async def test_prefix_passed_through(self, tool_client) -> None:
