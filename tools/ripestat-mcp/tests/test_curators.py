@@ -1657,12 +1657,12 @@ class TestCurateRpkiHistory:
             "timeseries": [
                 {
                     "prefix": "193.0.0.0/21",
-                    "time": f"2026-01-{i:02d}T00:00:00Z",
+                    "time": "2026-01-01T00:00:00Z",
                     "vrp_count": 1,
                     "family": 4,
                     "max_length": 21,
                 }
-                for i in range(1, 81)
+                for i in range(80)
             ],
         }
         result = _curate_rpki_history(raw)
