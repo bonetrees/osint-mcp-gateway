@@ -258,7 +258,7 @@ class TestGetToolsUnreachable:
         result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
         assert data["total_tools"] == 0
-        # All 4 backends still listed with health status
+        # All 5 backends still listed with health status
         assert len(data["backends"]) == 5
         for key in ("shodan", "dns", "vt", "whois", "ripestat"):
             assert data["backends"][key]["status"] == "up"
