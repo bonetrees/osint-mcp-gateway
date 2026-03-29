@@ -14,6 +14,11 @@ from ripestat_mcp.tools.rir_geo import _curate_rir_geo
 from ripestat_mcp.tools.iana_registry_info import _curate_iana_registry_info
 from ripestat_mcp.tools.address_space_hierarchy import _curate_address_space_hierarchy
 from ripestat_mcp.tools.historical_whois import _curate_historical_whois
+from ripestat_mcp.tools.reverse_dns_ip import _curate_reverse_dns_ip
+from ripestat_mcp.tools.dns_chain import _curate_dns_chain
+from ripestat_mcp.tools.reverse_dns_consistency import _curate_reverse_dns_consistency
+from ripestat_mcp.tools.reverse_dns import _curate_reverse_dns
+from ripestat_mcp.tools.dns_blocklists import _curate_dns_blocklists
 
 
 # ---------------------------------------------------------------------------
@@ -1096,3 +1101,330 @@ class TestCurateHistoricalWhois:
         assert result["object_type"] == ""
         assert result["num_versions"] == 0
         assert result["versions"] == []
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: DNS curators
+# ---------------------------------------------------------------------------
+
+
+class TestCurateReverseDnsIp:
+    """Tests for _curate_reverse_dns_ip."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "8.8.8.8",
+            "query_time": "2026-03-29T16:00:00",
+            "result": ["dns.google"],
+        }
+        result = _curate_reverse_dns_ip(raw)
+        assert result["resource"] == "8.8.8.8"
+        assert result["hostnames"] == ["dns.google"]
+        assert result["hostname_count"] == 1
+
+    def test_empty_result(self) -> None:
+        raw = {"resource": "192.0.2.1", "query_time": "", "result": []}
+        result = _curate_reverse_dns_ip(raw)
+        assert result["hostnames"] == []
+        assert result["hostname_count"] == 0
+
+    def test_multiple_hostnames(self) -> None:
+        raw = {
+            "resource": "1.1.1.1",
+            "query_time": "",
+            "result": ["one.one.one.one", "1dot1dot1dot1.cloudflare-dns.com"],
+        }
+        result = _curate_reverse_dns_ip(raw)
+        assert result["hostname_count"] == 2
+
+
+class TestCurateDnsChain:
+    """Tests for _curate_dns_chain."""
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "ripe.net",
+            "query_time": "2026-03-29T16:00:00",
+            "forward_nodes": {"ripe.net": ["193.0.11.51"]},
+            "reverse_nodes": {"193.0.11.51": []},
+            "authoritative_nameservers": ["ns1.ripe.net", "ns2.ripe.net"],
+            "nameservers": ["193.0.19.101"],
+        }
+        result = _curate_dns_chain(raw)
+        assert result["resource"] == "ripe.net"
+        assert "ripe.net" in result["forward_nodes"]
+        assert len(result["authoritative_nameservers"]) == 2
+
+    def test_empty_nodes(self) -> None:
+        raw = {
+            "resource": "example.com",
+            "query_time": "",
+            "forward_nodes": {},
+            "reverse_nodes": {},
+            "authoritative_nameservers": [],
+            "nameservers": [],
+        }
+        result = _curate_dns_chain(raw)
+        assert result["forward_nodes"] == {}
+        assert result["authoritative_nameservers"] == []
+
+    def test_missing_fields(self) -> None:
+        raw = {"resource": "test.com"}
+        result = _curate_dns_chain(raw)
+        assert result["forward_nodes"] == {}
+        assert result["reverse_nodes"] == {}
+        assert result["authoritative_nameservers"] == []
+        assert result["nameservers"] == []
+
+
+class TestCurateReverseDnsConsistency:
+    """Tests for _curate_reverse_dns_consistency."""
+
+    def test_normal_ipv4(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-29T16:00:00",
+            "source": "input",
+            "prefixes": {
+                "ipv4": {
+                    "193.0.0.0/21": {
+                        "complete": True,
+                        "domains": [
+                            {
+                                "domain": "0.0.193.in-addr.arpa",
+                                "prefix": "193.0.0.0/24",
+                                "found": True,
+                            },
+                            {
+                                "domain": "1.0.193.in-addr.arpa",
+                                "prefix": "193.0.1.0/24",
+                                "found": True,
+                            },
+                        ],
+                    }
+                },
+                "ipv6": {},
+            },
+        }
+        result = _curate_reverse_dns_consistency(raw)
+        assert len(result["prefixes"]) == 1
+        assert result["prefixes"][0]["ip_version"] == "ipv4"
+        assert result["prefixes"][0]["complete"] is True
+        assert result["prefixes"][0]["missing_domains"] == 0
+        assert result["prefixes"][0]["total_domains"] == 2
+
+    def test_mixed_ipv4_ipv6(self) -> None:
+        raw = {
+            "resource": "2001:db8::/32",
+            "query_time": "",
+            "source": "input",
+            "prefixes": {
+                "ipv4": {},
+                "ipv6": {
+                    "2001:db8::/32": {
+                        "complete": True,
+                        "domains": [
+                            {
+                                "domain": "8.b.d.0.1.0.0.2.ip6.arpa",
+                                "prefix": "2001:db8::/48",
+                                "found": True,
+                            },
+                        ],
+                    }
+                },
+            },
+        }
+        result = _curate_reverse_dns_consistency(raw)
+        assert len(result["prefixes"]) == 1
+        assert result["prefixes"][0]["ip_version"] == "ipv6"
+
+    def test_empty_prefixes(self) -> None:
+        raw = {
+            "resource": "10.0.0.0/8",
+            "query_time": "",
+            "source": "",
+            "prefixes": {"ipv4": {}, "ipv6": {}},
+        }
+        result = _curate_reverse_dns_consistency(raw)
+        assert result["prefixes"] == []
+
+    def test_missing_domains(self) -> None:
+        raw = {
+            "resource": "192.168.0.0/24",
+            "query_time": "",
+            "source": "",
+            "prefixes": {
+                "ipv4": {
+                    "192.168.0.0/24": {
+                        "complete": False,
+                        "domains": [
+                            {
+                                "domain": "a.in-addr.arpa",
+                                "prefix": "192.168.0.0/24",
+                                "found": False,
+                            },
+                            {
+                                "domain": "b.in-addr.arpa",
+                                "prefix": "192.168.0.0/24",
+                                "found": True,
+                            },
+                        ],
+                    }
+                },
+                "ipv6": {},
+            },
+        }
+        result = _curate_reverse_dns_consistency(raw)
+        assert result["prefixes"][0]["missing_domains"] == 1
+        assert result["prefixes"][0]["total_domains"] == 2
+
+
+class TestCurateReverseDns:
+    """Tests for _curate_reverse_dns."""
+
+    def _make_delegation(self, domain: str, nameservers: list[str]) -> list[dict]:
+        entries = [
+            {"key": "domain", "value": domain},
+            {"key": "descr", "value": "Test delegation"},
+            {"key": "created", "value": "2020-01-01T00:00:00Z"},
+            {"key": "last-modified", "value": "2026-01-01T00:00:00Z"},
+            {"key": "source", "value": "RIPE"},
+            {"key": "admin-c", "value": "ADMIN-RIPE"},
+            {"key": "tech-c", "value": "TECH-RIPE"},
+        ]
+        for ns in nameservers:
+            entries.append({"key": "nserver", "value": ns})
+        return entries
+
+    def test_normal_response(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-29T16:00:00",
+            "delegations": [
+                self._make_delegation(
+                    "0.0.193.in-addr.arpa", ["ns1.ripe.net", "ns2.ripe.net"]
+                ),
+                self._make_delegation("1.0.193.in-addr.arpa", ["ns1.ripe.net"]),
+            ],
+        }
+        result = _curate_reverse_dns(raw)
+        assert result["total_delegations"] == 2
+        assert len(result["delegations"]) == 2
+        d = result["delegations"][0]
+        assert d["domain"] == "0.0.193.in-addr.arpa"
+        assert d["description"] == "Test delegation"
+        assert len(d["nameservers"]) == 2
+        assert d["source"] == "RIPE"
+        assert "admin-c" not in d
+        assert "tech-c" not in d
+
+    def test_empty_delegations(self) -> None:
+        raw = {"resource": "10.0.0.0/8", "query_time": "", "delegations": []}
+        result = _curate_reverse_dns(raw)
+        assert result["delegations"] == []
+        assert result["total_delegations"] == 0
+
+    def test_delegation_capping(self) -> None:
+        delegations = [
+            self._make_delegation(f"{i}.in-addr.arpa", ["ns.test"]) for i in range(25)
+        ]
+        raw = {
+            "resource": "10.0.0.0/8",
+            "query_time": "",
+            "delegations": delegations,
+        }
+        result = _curate_reverse_dns(raw)
+        assert len(result["delegations"]) == 20
+        assert result["total_delegations"] == 25
+
+    def test_single_delegation(self) -> None:
+        raw = {
+            "resource": "8.8.8.0/24",
+            "query_time": "",
+            "delegations": [
+                self._make_delegation("8.8.8.in-addr.arpa", ["ns1.google.com"]),
+            ],
+        }
+        result = _curate_reverse_dns(raw)
+        assert len(result["delegations"]) == 1
+        assert result["delegations"][0]["last_modified"] == "2026-01-01T00:00:00Z"
+
+
+class TestCurateDnsBlocklists:
+    """Tests for _curate_dns_blocklists."""
+
+    def test_complete_not_listed(self) -> None:
+        raw = {
+            "blocklists": {
+                "spamhaus_zen": {"name": "Spamhaus ZEN", "operator": "Spamhaus"},
+                "barracuda": {"name": "Barracuda", "operator": "Barracuda"},
+            },
+            "data": {
+                "spamhaus_zen": {
+                    "status": "notlisted",
+                    "query_time": "2026-03-29T16:00:00",
+                },
+                "barracuda": {
+                    "status": "notlisted",
+                    "query_time": "2026-03-29T16:00:00",
+                },
+            },
+            "pending_results": False,
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = _curate_dns_blocklists(raw)
+        assert result["pending_results"] is False
+        assert result["total_blocklists"] == 2
+        assert result["listed_count"] == 0
+        assert result["listings"] == []
+        assert len(result["checked_blocklists"]) == 2
+
+    def test_complete_some_listed(self) -> None:
+        raw = {
+            "blocklists": {
+                "spamhaus_zen": {"name": "Spamhaus ZEN", "operator": "Spamhaus"},
+                "barracuda": {"name": "Barracuda", "operator": "Barracuda"},
+            },
+            "data": {
+                "spamhaus_zen": {
+                    "status": "listed",
+                    "query_time": "2026-03-29T16:00:00",
+                },
+                "barracuda": {
+                    "status": "notlisted",
+                    "query_time": "2026-03-29T16:00:00",
+                },
+            },
+            "pending_results": False,
+            "parameters": {"resource": "1.2.3.4"},
+        }
+        result = _curate_dns_blocklists(raw)
+        assert result["listed_count"] == 1
+        assert result["listings"][0]["id"] == "spamhaus_zen"
+        assert result["listings"][0]["name"] == "Spamhaus ZEN"
+
+    def test_pending_results(self) -> None:
+        raw = {
+            "blocklists": {
+                "spamhaus_zen": {"name": "Spamhaus ZEN", "operator": "Spamhaus"},
+            },
+            "data": {},
+            "pending_results": True,
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = _curate_dns_blocklists(raw)
+        assert result["pending_results"] is True
+        assert result["listings"] == []
+        assert result["checked_blocklists"] == []
+        assert result["total_blocklists"] == 1
+
+    def test_empty_data(self) -> None:
+        raw = {
+            "blocklists": {},
+            "data": {},
+            "pending_results": False,
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = _curate_dns_blocklists(raw)
+        assert result["total_blocklists"] == 0
+        assert result["listed_count"] == 0

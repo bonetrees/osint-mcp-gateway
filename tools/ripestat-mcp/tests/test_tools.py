@@ -987,3 +987,300 @@ class TestHistoricalWhois:
             tool_client, "historical_whois", {"resource": "193.0.0.0/21"}
         )
         assert "429" in error
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: DNS tools
+# ---------------------------------------------------------------------------
+
+
+class TestReverseDnsIp:
+    """Integration tests for the reverse_dns_ip tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "8.8.8.8",
+            "query_time": "2026-03-29T16:00:00",
+            "result": ["dns.google"],
+        }
+        result = await call_tool(tool_client, "reverse_dns_ip", {"resource": "8.8.8.8"})
+        assert result["hostnames"] == ["dns.google"]
+        mock.query.assert_called_once_with("reverse-dns-ip", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_ip", {"resource": "8.8.8.8"}
+        )
+        assert "reverse-dns-ip" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_ip", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_ip", {"resource": "8.8.8.8"}
+        )
+        assert "500" in error
+
+
+class TestDnsChain:
+    """Integration tests for the dns_chain tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "ripe.net",
+            "query_time": "2026-03-29T16:00:00",
+            "forward_nodes": {"ripe.net": ["193.0.11.51"]},
+            "reverse_nodes": {"193.0.11.51": []},
+            "authoritative_nameservers": ["ns1.ripe.net"],
+            "nameservers": ["193.0.19.101"],
+        }
+        result = await call_tool(tool_client, "dns_chain", {"resource": "ripe.net"})
+        assert "ripe.net" in result["forward_nodes"]
+        mock.query.assert_called_once_with("dns-chain", {"resource": "ripe.net"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "dns_chain", {"resource": "ripe.net"}
+        )
+        assert "dns-chain" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "dns_chain", {"resource": "ripe.net"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(502, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "bad gateway", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "dns_chain", {"resource": "ripe.net"}
+        )
+        assert "502" in error
+
+
+class TestReverseDnsConsistency:
+    """Integration tests for the reverse_dns_consistency tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-29T16:00:00",
+            "source": "input",
+            "prefixes": {
+                "ipv4": {
+                    "193.0.0.0/21": {
+                        "complete": True,
+                        "domains": [
+                            {
+                                "domain": "0.0.193.in-addr.arpa",
+                                "prefix": "193.0.0.0/24",
+                                "found": True,
+                            },
+                        ],
+                    }
+                },
+                "ipv6": {},
+            },
+        }
+        result = await call_tool(
+            tool_client, "reverse_dns_consistency", {"resource": "193.0.0.0/21"}
+        )
+        assert len(result["prefixes"]) == 1
+        mock.query.assert_called_once_with(
+            "reverse-dns-consistency", {"resource": "193.0.0.0/21"}
+        )
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_consistency", {"resource": "193.0.0.0/21"}
+        )
+        assert "reverse-dns-consistency" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_consistency", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(503, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "service unavailable", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns_consistency", {"resource": "193.0.0.0/21"}
+        )
+        assert "503" in error
+
+
+class TestReverseDns:
+    """Integration tests for the reverse_dns tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "query_time": "2026-03-29T16:00:00",
+            "delegations": [
+                [
+                    {"key": "domain", "value": "0.0.193.in-addr.arpa"},
+                    {"key": "descr", "value": "Test"},
+                    {"key": "nserver", "value": "ns1.ripe.net"},
+                    {"key": "nserver", "value": "ns2.ripe.net"},
+                    {"key": "created", "value": "2020-01-01T00:00:00Z"},
+                    {"key": "last-modified", "value": "2026-01-01T00:00:00Z"},
+                    {"key": "source", "value": "RIPE"},
+                ],
+            ],
+        }
+        result = await call_tool(
+            tool_client, "reverse_dns", {"resource": "193.0.0.0/21"}
+        )
+        assert result["total_delegations"] == 1
+        assert result["delegations"][0]["domain"] == "0.0.193.in-addr.arpa"
+        assert len(result["delegations"][0]["nameservers"]) == 2
+        mock.query.assert_called_once_with("reverse-dns", {"resource": "193.0.0.0/21"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns", {"resource": "193.0.0.0/21"}
+        )
+        assert "reverse-dns" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "reverse_dns", {"resource": "193.0.0.0/21"}
+        )
+        assert "500" in error
+
+
+class TestDnsBlocklists:
+    """Integration tests for the dns_blocklists tool."""
+
+    @pytest.mark.asyncio
+    async def test_success_complete(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "blocklists": {
+                "spamhaus_zen": {"name": "Spamhaus ZEN", "operator": "Spamhaus"},
+            },
+            "data": {
+                "spamhaus_zen": {"status": "notlisted", "query_time": "2026-03-29"},
+            },
+            "pending_results": False,
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = await call_tool(tool_client, "dns_blocklists", {"resource": "8.8.8.8"})
+        assert result["pending_results"] is False
+        assert result["listed_count"] == 0
+        mock.query.assert_called_once_with("dns-blocklists", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_success_pending(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "blocklists": {
+                "spamhaus_zen": {"name": "Spamhaus", "operator": "Spamhaus"}
+            },
+            "data": {},
+            "pending_results": True,
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = await call_tool(tool_client, "dns_blocklists", {"resource": "8.8.8.8"})
+        assert result["pending_results"] is True
+        assert result["checked_blocklists"] == []
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "dns_blocklists", {"resource": "8.8.8.8"}
+        )
+        assert "dns-blocklists" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "dns_blocklists", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "dns_blocklists", {"resource": "8.8.8.8"}
+        )
+        assert "500" in error
