@@ -19,6 +19,9 @@ from ripestat_mcp.tools.dns_chain import _curate_dns_chain
 from ripestat_mcp.tools.reverse_dns_consistency import _curate_reverse_dns_consistency
 from ripestat_mcp.tools.reverse_dns import _curate_reverse_dns
 from ripestat_mcp.tools.dns_blocklists import _curate_dns_blocklists
+from ripestat_mcp.tools.maxmind_geo_lite import _curate_maxmind_geo_lite
+from ripestat_mcp.tools.rpki_validation import _curate_rpki_validation
+from ripestat_mcp.tools.rpki_history import _curate_rpki_history
 
 
 # ---------------------------------------------------------------------------
@@ -1428,3 +1431,246 @@ class TestCurateDnsBlocklists:
         result = _curate_dns_blocklists(raw)
         assert result["total_blocklists"] == 0
         assert result["listed_count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Phase 6: Geolocation / Security curators
+# ---------------------------------------------------------------------------
+
+
+class TestCurateMaxmindGeoLite:
+    """Tests for _curate_maxmind_geo_lite."""
+
+    def test_single_location(self) -> None:
+        raw = {
+            "located_resources": [
+                {
+                    "resource": "8.8.8.8/32",
+                    "locations": [
+                        {
+                            "country": "US",
+                            "city": "",
+                            "latitude": 37.751,
+                            "longitude": -97.822,
+                            "covered_percentage": 100.0,
+                            "resources": ["8.8.8.0/23"],
+                        }
+                    ],
+                }
+            ],
+            "result_time": "2026-03-29T16:00:00",
+            "parameters": {"resource": "8.8.8.8/32"},
+        }
+        result = _curate_maxmind_geo_lite(raw)
+        assert result["resource"] == "8.8.8.8/32"
+        assert result["total_locations"] == 1
+        loc = result["locations"][0]
+        assert loc["country"] == "US"
+        assert loc["latitude"] == 37.751
+        assert loc["covering_prefixes"] == ["8.8.8.0/23"]
+
+    def test_multiple_locations(self) -> None:
+        raw = {
+            "located_resources": [
+                {
+                    "resource": "1.0.0.0/16",
+                    "locations": [
+                        {
+                            "country": "AU",
+                            "city": "Sydney",
+                            "latitude": -33.8,
+                            "longitude": 151.2,
+                            "covered_percentage": 60.0,
+                            "resources": ["1.0.0.0/24"],
+                        },
+                        {
+                            "country": "CN",
+                            "city": "Beijing",
+                            "latitude": 39.9,
+                            "longitude": 116.4,
+                            "covered_percentage": 40.0,
+                            "resources": ["1.0.1.0/24"],
+                        },
+                    ],
+                }
+            ],
+            "result_time": "",
+            "parameters": {"resource": "1.0.0.0/16"},
+        }
+        result = _curate_maxmind_geo_lite(raw)
+        assert result["total_locations"] == 2
+        assert result["locations"][0]["city"] == "Sydney"
+
+    def test_empty_locations(self) -> None:
+        raw = {
+            "located_resources": [],
+            "result_time": "",
+            "parameters": {"resource": "10.0.0.0/8"},
+        }
+        result = _curate_maxmind_geo_lite(raw)
+        assert result["locations"] == []
+        assert result["total_locations"] == 0
+
+    def test_location_capping(self) -> None:
+        locations = [
+            {
+                "country": f"C{i}",
+                "city": "",
+                "latitude": 0.0,
+                "longitude": 0.0,
+                "covered_percentage": 1.0,
+                "resources": [],
+            }
+            for i in range(60)
+        ]
+        raw = {
+            "located_resources": [{"resource": "test", "locations": locations}],
+            "result_time": "",
+            "parameters": {"resource": "test"},
+        }
+        result = _curate_maxmind_geo_lite(raw)
+        assert result["total_locations"] == 60
+        assert len(result["locations"]) == 50
+
+
+class TestCurateRpkiValidation:
+    """Tests for _curate_rpki_validation."""
+
+    def test_valid_result(self) -> None:
+        raw = {
+            "resource": "3333",
+            "prefix": "193.0.0.0/21",
+            "status": "valid",
+            "validator": "routinator",
+            "validating_roas": [
+                {
+                    "origin": "3333",
+                    "prefix": "193.0.0.0/21",
+                    "validity": "valid",
+                    "max_length": 21,
+                },
+            ],
+        }
+        result = _curate_rpki_validation(raw)
+        assert result["status"] == "valid"
+        assert result["prefix"] == "193.0.0.0/21"
+        assert result["validating_roas"][0]["origin_asn"] == "3333"
+        assert "origin" not in result["validating_roas"][0]
+
+    def test_invalid_result(self) -> None:
+        raw = {
+            "resource": "99999",
+            "prefix": "1.0.0.0/24",
+            "status": "invalid",
+            "validator": "routinator",
+            "validating_roas": [],
+        }
+        result = _curate_rpki_validation(raw)
+        assert result["status"] == "invalid"
+
+    def test_empty_roas(self) -> None:
+        raw = {
+            "resource": "12345",
+            "prefix": "10.0.0.0/8",
+            "status": "unknown",
+            "validator": "routinator",
+            "validating_roas": [],
+        }
+        result = _curate_rpki_validation(raw)
+        assert result["validating_roas"] == []
+        assert result["status"] == "unknown"
+
+    def test_origin_asn_normalized(self) -> None:
+        raw = {
+            "resource": "3333",
+            "prefix": "193.0.0.0/21",
+            "status": "valid",
+            "validator": "",
+            "validating_roas": [
+                {
+                    "origin": 3333,
+                    "prefix": "193.0.0.0/21",
+                    "validity": "valid",
+                    "max_length": 21,
+                },
+            ],
+        }
+        result = _curate_rpki_validation(raw)
+        assert result["validating_roas"][0]["origin_asn"] == "3333"
+        assert isinstance(result["validating_roas"][0]["origin_asn"], str)
+
+
+class TestCurateRpkiHistory:
+    """Tests for _curate_rpki_history."""
+
+    def test_prefix_timeseries(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "timeseries": [
+                {
+                    "prefix": "193.0.0.0/21",
+                    "time": "2026-01-01T00:00:00Z",
+                    "vrp_count": 1,
+                    "family": 4,
+                    "max_length": 21,
+                },
+                {
+                    "prefix": "193.0.0.0/21",
+                    "time": "2026-02-01T00:00:00Z",
+                    "vrp_count": 1,
+                    "family": 4,
+                    "max_length": 21,
+                },
+            ],
+        }
+        result = _curate_rpki_history(raw)
+        assert result["resource"] == "193.0.0.0/21"
+        assert result["total_entries"] == 2
+        assert len(result["entries"]) == 2
+        assert result["entries"][0]["prefix"] == "193.0.0.0/21"
+        assert result["entries"][0]["vrp_count"] == 1
+        assert "asn" not in result["entries"][0]
+
+    def test_asn_timeseries(self) -> None:
+        raw = {
+            "resource": "3333",
+            "timeseries": [
+                {
+                    "asn": 3333,
+                    "time": "2026-01-01T00:00:00Z",
+                    "family": 4,
+                    "rpki": {"vrp_count": 1, "address_space": 2048},
+                    "warnings": [],
+                },
+            ],
+        }
+        result = _curate_rpki_history(raw)
+        assert result["entries"][0]["asn"] == "3333"
+        assert isinstance(result["entries"][0]["asn"], str)
+        assert result["entries"][0]["vrp_count"] == 1
+        assert result["entries"][0]["address_space"] == 2048
+        assert "prefix" not in result["entries"][0]
+
+    def test_cap_at_50(self) -> None:
+        raw = {
+            "resource": "193.0.0.0/21",
+            "timeseries": [
+                {
+                    "prefix": "193.0.0.0/21",
+                    "time": f"2026-01-{i:02d}T00:00:00Z",
+                    "vrp_count": 1,
+                    "family": 4,
+                    "max_length": 21,
+                }
+                for i in range(1, 81)
+            ],
+        }
+        result = _curate_rpki_history(raw)
+        assert result["total_entries"] == 80
+        assert len(result["entries"]) == 50
+
+    def test_empty_timeseries(self) -> None:
+        raw = {"resource": "10.0.0.0/8", "timeseries": []}
+        result = _curate_rpki_history(raw)
+        assert result["entries"] == []
+        assert result["total_entries"] == 0

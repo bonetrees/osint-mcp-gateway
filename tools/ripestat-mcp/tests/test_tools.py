@@ -1284,3 +1284,236 @@ class TestDnsBlocklists:
             tool_client, "dns_blocklists", {"resource": "8.8.8.8"}
         )
         assert "500" in error
+
+
+# ---------------------------------------------------------------------------
+# Phase 6: Geolocation / Security tools
+# ---------------------------------------------------------------------------
+
+
+class TestMaxmindGeoLite:
+    """Integration tests for the maxmind_geo_lite tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "located_resources": [
+                {
+                    "resource": "8.8.8.8/32",
+                    "locations": [
+                        {
+                            "country": "US",
+                            "city": "",
+                            "latitude": 37.751,
+                            "longitude": -97.822,
+                            "covered_percentage": 100.0,
+                            "resources": ["8.8.8.0/23"],
+                        }
+                    ],
+                }
+            ],
+            "result_time": "2026-03-29T16:00:00",
+            "parameters": {"resource": "8.8.8.8"},
+        }
+        result = await call_tool(
+            tool_client, "maxmind_geo_lite", {"resource": "8.8.8.8"}
+        )
+        assert result["total_locations"] == 1
+        assert result["locations"][0]["country"] == "US"
+        mock.query.assert_called_once_with("maxmind-geo-lite", {"resource": "8.8.8.8"})
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "maxmind_geo_lite", {"resource": "8.8.8.8"}
+        )
+        assert "maxmind-geo-lite" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "maxmind_geo_lite", {"resource": "8.8.8.8"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "maxmind_geo_lite", {"resource": "8.8.8.8"}
+        )
+        assert "500" in error
+
+
+class TestRpkiValidation:
+    """Integration tests for the rpki_validation tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "3333",
+            "prefix": "193.0.0.0/21",
+            "status": "valid",
+            "validator": "routinator",
+            "validating_roas": [
+                {
+                    "origin": "3333",
+                    "prefix": "193.0.0.0/21",
+                    "validity": "valid",
+                    "max_length": 21,
+                },
+            ],
+        }
+        result = await call_tool(
+            tool_client,
+            "rpki_validation",
+            {"resource": "3333", "prefix": "193.0.0.0/21"},
+        )
+        assert result["status"] == "valid"
+        mock.query.assert_called_once_with(
+            "rpki-validation", {"resource": "3333", "prefix": "193.0.0.0/21"}
+        )
+
+    @pytest.mark.asyncio
+    async def test_missing_prefix_for_asn(self, tool_client) -> None:
+        """ASN without prefix should raise ToolError before querying."""
+        error = await call_tool_expect_error(
+            tool_client, "rpki_validation", {"resource": "3333"}
+        )
+        assert "prefix parameter is required" in error
+
+    @pytest.mark.asyncio
+    async def test_prefix_passed_through(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "3333",
+            "prefix": "8.8.8.0/24",
+            "status": "unknown",
+            "validator": "",
+            "validating_roas": [],
+        }
+        await call_tool(
+            tool_client,
+            "rpki_validation",
+            {"resource": "3333", "prefix": "8.8.8.0/24"},
+        )
+        call_args = mock.query.call_args
+        assert call_args[0][1]["prefix"] == "8.8.8.0/24"
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client,
+            "rpki_validation",
+            {"resource": "3333", "prefix": "193.0.0.0/21"},
+        )
+        assert "rpki-validation" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client,
+            "rpki_validation",
+            {"resource": "3333", "prefix": "193.0.0.0/21"},
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(500, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "server error", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client,
+            "rpki_validation",
+            {"resource": "3333", "prefix": "193.0.0.0/21"},
+        )
+        assert "500" in error
+
+
+class TestRpkiHistory:
+    """Integration tests for the rpki_history tool."""
+
+    @pytest.mark.asyncio
+    async def test_success(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "193.0.0.0/21",
+            "timeseries": [
+                {
+                    "prefix": "193.0.0.0/21",
+                    "time": "2026-01-01T00:00:00Z",
+                    "vrp_count": 1,
+                    "family": 4,
+                    "max_length": 21,
+                },
+            ],
+        }
+        result = await call_tool(
+            tool_client, "rpki_history", {"resource": "193.0.0.0/21"}
+        )
+        assert result["total_entries"] == 1
+        assert result["entries"][0]["prefix"] == "193.0.0.0/21"
+        mock.query.assert_called_once_with("rpki-history", {"resource": "193.0.0.0/21"})
+
+    @pytest.mark.asyncio
+    async def test_empty_timeseries(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.return_value = {
+            "resource": "10.0.0.0/8",
+            "timeseries": [],
+        }
+        result = await call_tool(
+            tool_client, "rpki_history", {"resource": "10.0.0.0/8"}
+        )
+        assert result["entries"] == []
+        assert result["total_entries"] == 0
+
+    @pytest.mark.asyncio
+    async def test_api_error(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = RIPEStatAPIError("test error")
+        error = await call_tool_expect_error(
+            tool_client, "rpki_history", {"resource": "193.0.0.0/21"}
+        )
+        assert "rpki-history" in error
+
+    @pytest.mark.asyncio
+    async def test_timeout(self, tool_client) -> None:
+        _, mock = tool_client
+        mock.query.side_effect = httpx.TimeoutException("timeout")
+        error = await call_tool_expect_error(
+            tool_client, "rpki_history", {"resource": "193.0.0.0/21"}
+        )
+        assert "timed out" in error
+
+    @pytest.mark.asyncio
+    async def test_http_status_error(self, tool_client) -> None:
+        _, mock = tool_client
+        request = httpx.Request("GET", "https://stat.ripe.net")
+        response = httpx.Response(429, request=request)
+        mock.query.side_effect = httpx.HTTPStatusError(
+            "too many requests", request=request, response=response
+        )
+        error = await call_tool_expect_error(
+            tool_client, "rpki_history", {"resource": "193.0.0.0/21"}
+        )
+        assert "429" in error
