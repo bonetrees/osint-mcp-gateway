@@ -1,0 +1,15 @@
+tests/
+*.pyc
+__pycache__/
+.git/
+.venv/
+.env
+.env.example
+.claude/
+.claudeignore
+*.egg-info/
+dist/
+build/
+README.md
+CLAUDE.md
+.gitignore
