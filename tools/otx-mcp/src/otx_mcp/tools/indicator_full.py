@@ -87,7 +87,7 @@ async def indicator_full(
 
     Returns ALL sections for the indicator. List fields are capped
     (url_list: 50, passive_dns: 50, malware: 20) to manage response size.
-    Use ``indicator_section`` for full uncapped data in a specific section.
+    Use ``indicator_section`` to retrieve a specific section only.
 
     Available sections depend on indicator type:
     - IPv4/IPv6: general, reputation, geo, malware, url_list, passive_dns
