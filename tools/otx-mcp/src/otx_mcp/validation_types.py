@@ -121,7 +121,7 @@ ISODatetimeStr = Annotated[str, AfterValidator(validate_iso_datetime)]
 # ---------------------------------------------------------------------------
 
 
-def clamped_limit(min_val: int, max_val: int) -> type[int]:
+def clamped_limit(min_val: int, max_val: int) -> object:
     """Create a Pydantic Annotated type that clamps an int to [min_val, max_val].
 
     Values outside the range are silently adjusted to the nearest bound.

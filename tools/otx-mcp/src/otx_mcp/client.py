@@ -217,7 +217,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
@@ -248,7 +248,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except TypeError as exc:
@@ -286,7 +286,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
@@ -311,7 +311,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
@@ -336,7 +336,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
@@ -369,7 +369,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
@@ -417,7 +417,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except ValueError as exc:
@@ -443,7 +443,7 @@ class OTXAsyncClient:
 
         try:
             with anyio.fail_after(self._timeout):
-                return await anyio.to_thread.run_sync(_call)
+                return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
         except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:

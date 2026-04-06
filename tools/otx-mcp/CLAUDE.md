@@ -1,6 +1,6 @@
 # OTX MCP Server
 
-MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 8 tools. Requires API key.
+MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 8 tools planned (Phase 2+). Requires API key.
 Supports streamable HTTP (recommended), SSE (legacy), and stdio (local dev) transports.
 
 ## Commands
@@ -42,14 +42,14 @@ tools/otx-mcp/
 
 ## Key Patterns
 
-- **Sync SDK, async wrapping.** The OTXv2 SDK is synchronous (`requests`-based). Every client method wraps the sync call in `anyio.to_thread.run_sync()` with `anyio.fail_after()` for timeout. This is the first server in the project using this pattern:
+- **Sync SDK, async wrapping.** The OTXv2 SDK is synchronous (`requests`-based). Every client method wraps the sync call in `anyio.to_thread.run_sync(abandon_on_cancel=True)` with `anyio.fail_after()` for timeout (same pattern as WHOIS MCP):
   ```python
   async def get_indicator_full(self, indicator_type: str, indicator: str) -> dict:
       itype = self._resolve_indicator_type(indicator_type)
       def _call():
           return self._otx.get_indicator_details_full(itype, indicator)
       with anyio.fail_after(self._timeout):
-          return await anyio.to_thread.run_sync(_call)
+          return await anyio.to_thread.run_sync(_call, abandon_on_cancel=True)
   ```
 - **Env var loading.** `python-dotenv` with `load_dotenv(override=True)` in `__main__.py`. API key read via `os.environ.get("OTX_API_KEY")` in `from_environment()`. No `python-decouple`.
 - **Fail-fast API key.** `from_environment()` validates `OTX_API_KEY` is set and non-empty, raises `RuntimeError` if missing. The SDK requires the key at construction (`OTXv2(api_key)`). Same pattern as VirusTotal.
