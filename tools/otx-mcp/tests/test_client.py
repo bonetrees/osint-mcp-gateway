@@ -116,8 +116,19 @@ class TestContextManager:
 class TestResolveIndicatorType:
     """Tests for indicator type resolution."""
 
-    def test_indicator_type_map_has_9_types(self) -> None:
-        assert len(INDICATOR_TYPE_MAP) == 9
+    def test_indicator_type_map_contains_expected_types(self) -> None:
+        expected_types = {
+            "IPv4",
+            "IPv6",
+            "domain",
+            "hostname",
+            "URL",
+            "FileHash-MD5",
+            "FileHash-SHA1",
+            "FileHash-SHA256",
+            "CVE",
+        }
+        assert expected_types.issubset(INDICATOR_TYPE_MAP.keys())
 
     @pytest.mark.parametrize(
         "type_str",
