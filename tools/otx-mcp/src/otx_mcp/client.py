@@ -142,6 +142,9 @@ class OTXAsyncClient:
     def _resolve_indicator_type(self, type_str: str) -> object:
         """Resolve an indicator type string to an SDK IndicatorType object.
 
+        The returned object has ``.name``, ``.slug``, ``.sections``, and
+        ``.api_support`` attributes (plain class instances, not enums).
+
         Args:
             type_str: Indicator type name (e.g., "IPv4", "domain").
 
@@ -159,9 +162,7 @@ class OTXAsyncClient:
             )
         return itype
 
-    def _handle_sdk_error(  # pylint: disable=too-many-return-statements
-        self, exc: Exception, context: str
-    ) -> OTXAPIError:
+    def _handle_sdk_error(self, exc: Exception, context: str) -> OTXAPIError:
         """Convert an SDK exception to OTXAPIError.
 
         Args:
@@ -186,9 +187,6 @@ class OTXAsyncClient:
         if isinstance(exc, requests.ConnectionError):
             logger.error("Cannot reach OTX API: %s", context)
             return OTXAPIError("Cannot reach OTX API")
-        if isinstance(exc, TypeError):
-            logger.error("OTX type error for %s: %s", context, exc)
-            return OTXAPIError(f"OTX error: {exc}")
         # Generic fallback
         logger.error("OTX unexpected error for %s: %s", context, exc)
         return OTXAPIError(f"OTX error: {exc}")
@@ -220,9 +218,7 @@ class OTXAsyncClient:
         try:
             with anyio.fail_after(self._timeout):
                 return await anyio.to_thread.run_sync(_call)
-        except OTXAPIError:
-            raise
-        except TimeoutError:
+        except (OTXAPIError, TimeoutError):
             raise
         except Exception as exc:
             raise self._handle_sdk_error(
@@ -253,9 +249,7 @@ class OTXAsyncClient:
         try:
             with anyio.fail_after(self._timeout):
                 return await anyio.to_thread.run_sync(_call)
-        except OTXAPIError:
-            raise
-        except TimeoutError:
+        except (OTXAPIError, TimeoutError):
             raise
         except TypeError as exc:
             # SDK raises TypeError for invalid section

@@ -15,6 +15,7 @@ from otx_mcp.client import (
     OTXAPIError,
     INDICATOR_TYPE_MAP,
 )
+from otx_mcp.server import get_client
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +172,9 @@ class TestGetIndicatorDetailsFull:
             result = await client.get_indicator_details_full("IPv4", "8.8.8.8")
 
         assert result == expected
-        mock_otx.get_indicator_details_full.assert_called_once()
+        args = mock_otx.get_indicator_details_full.call_args
+        assert args[0][0].name == "IPv4"  # resolved IndicatorType object
+        assert args[0][1] == "8.8.8.8"
 
     async def test_invalid_indicator_type(self) -> None:
         client = OTXAsyncClient(api_key="test-key")
@@ -439,3 +442,35 @@ class TestTimeoutProperty:
     def test_custom_timeout(self) -> None:
         client = OTXAsyncClient(api_key="test-key", timeout=30.0)
         assert client.timeout == 30.0
+
+
+# ---------------------------------------------------------------------------
+# get_client()
+# ---------------------------------------------------------------------------
+
+
+class TestGetClient:
+    """Tests for get_client() context extraction."""
+
+    def test_returns_client(self) -> None:
+        mock_client = OTXAsyncClient(api_key="test-key")
+        ctx = MagicMock()
+        ctx.request_context.lifespan_context = {"client": mock_client}
+        assert get_client(ctx) is mock_client
+
+    def test_missing_lifespan_context(self) -> None:
+        ctx = MagicMock()
+        ctx.request_context.lifespan_context = {}
+        with pytest.raises(RuntimeError, match="not found in lifespan context"):
+            get_client(ctx)
+
+    def test_no_request_context(self) -> None:
+        ctx = MagicMock(spec=[])  # no attributes
+        with pytest.raises(RuntimeError, match="not found in lifespan context"):
+            get_client(ctx)
+
+    def test_wrong_type(self) -> None:
+        ctx = MagicMock()
+        ctx.request_context.lifespan_context = {"client": "not-a-client"}
+        with pytest.raises(RuntimeError, match="Expected OTXAsyncClient"):
+            get_client(ctx)
