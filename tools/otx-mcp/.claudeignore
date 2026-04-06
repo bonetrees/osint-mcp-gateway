@@ -1,0 +1,9 @@
+poetry.lock
+.venv/
+__pycache__/
+.env
+.idea/
+.vscode/
+dist/
+build/
+*.egg-info/
