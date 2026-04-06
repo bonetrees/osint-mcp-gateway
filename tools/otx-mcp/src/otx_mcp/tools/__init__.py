@@ -1,7 +1,15 @@
 """OTX MCP tool modules.
 
-This package contains OTX MCP tool modules.
-Tools will be added in Phase 2+.
+Importing this package triggers ``@mcp.tool()`` registration for all
+tool modules on the shared FastMCP instance in ``server.py``.
 """
 
-__all__: list[str] = []
+from . import (  # noqa: F401
+    indicator_full,
+    indicator_section,
+)
+
+__all__ = [
+    "indicator_full",
+    "indicator_section",
+]

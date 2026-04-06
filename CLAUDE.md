@@ -20,9 +20,11 @@ Monorepo for OSINT and threat intelligence MCP servers. Each server is independe
 │   │   └── CLAUDE.md
 │   ├── whois-mcp/                     # WHOIS — RDAP registration + routing data
 │   │   └── CLAUDE.md
+│   ├── otx-mcp/                       # AlienVault OTX — community threat intel
+│   │   └── CLAUDE.md
 │   └── osint-gateway/                 # Gateway — aggregates all backends
 │       └── CLAUDE.md
-└── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY)
+└── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY, OTX_API_KEY)
 ```
 
 Each server has its own CLAUDE.md with server-specific commands, architecture map, known issues, and gotchas. Read those when working inside a specific server.
@@ -36,6 +38,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
 | WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.0 — complete, 273 tests | 22 | 9106 | None |
+| OTX | `otx_mcp` | v0.1.0 — in progress, 88 tests | 0 (8 planned) | 9107 | `OTX_API_KEY` |
 | **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 45 (2 local + 43 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
@@ -107,6 +110,7 @@ For per-server dev commands (poetry install, test, lint), see each server's CLAU
 cd tools/shodan_mcp && poetry install && poetry run pytest tests/ -v
 cd tools/dns-osint-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/vt_mcp && poetry install && poetry run pytest tests/ -v
+cd tools/otx-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/osint-gateway && poetry install && poetry run pytest tests/ -v
 ```
 

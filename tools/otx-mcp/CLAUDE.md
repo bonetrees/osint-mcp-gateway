@@ -1,6 +1,6 @@
 # OTX MCP Server
 
-MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 8 tools planned (Phase 2+). Requires API key.
+MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 2 of 8 tools operational (indicator enrichment). Requires API key.
 Supports streamable HTTP (recommended), SSE (legacy), and stdio (local dev) transports.
 
 ## Commands
@@ -32,12 +32,17 @@ tools/otx-mcp/
 │       ├── validation_types.py      # Pydantic Annotated types: PulseIdStr, clamped_limit factory, TLPStr, ISODatetimeStr
 │       ├── logging_config.py        # Centralized logging, OTX_MCP_LOG_LEVEL env var
 │       └── tools/
-│           └── __init__.py          # Phase 1 scaffold; tool modules land in later phases
+│           ├── __init__.py          # Imports all tools (triggers registration)
+│           ├── indicator_full.py    # indicator_full: all sections for an indicator
+│           └── indicator_section.py # indicator_section: specific section with per-section curation
 └── tests/
     ├── __init__.py
     ├── conftest.py              # Mock client fixture, pkgutil auto-discovery
     ├── test_validation_types.py # TypeAdapter tests for PulseIdStr, clamped_limit types, TLPStr, ISODatetimeStr
-    └── test_client.py           # Mock OTXv2 SDK instance, test async wrapping + get_client()
+    ├── test_client.py           # Mock OTXv2 SDK instance, test async wrapping + get_client()
+    ├── test_curators.py         # Pure function tests for _curate_*()
+    ├── test_health.py           # /health endpoint test
+    └── test_tools.py            # FastMCP Client(mcp) integration tests
 ```
 
 ## Key Patterns
