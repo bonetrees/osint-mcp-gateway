@@ -72,8 +72,14 @@ async def tool_client():
         for p in patches:
             p.start()
             started.append(p)
-        async with Client(mcp) as client:
-            yield client, mock_client
+        # Patch OTX_API_KEY so the lifespan's from_environment() succeeds,
+        # and patch the OTXv2 constructor so no real SDK instance is created.
+        with (
+            patch.dict("os.environ", {"OTX_API_KEY": "test-key-for-fixture"}),
+            patch("otx_mcp.client.OTXv2"),
+        ):
+            async with Client(mcp) as client:
+                yield client, mock_client
     finally:
         for p in started:
             p.stop()

@@ -23,7 +23,6 @@ tools/otx-mcp/
 ├── .env.example             # All env vars with commented defaults
 ├── .gitignore
 ├── pyproject.toml           # PEP 621 metadata, Poetry build
-├── README.md
 ├── src/
 │   └── otx_mcp/
 │       ├── __init__.py              # Version metadata
@@ -33,22 +32,12 @@ tools/otx-mcp/
 │       ├── validation_types.py      # Pydantic Annotated types: PulseIdStr, clamped_limit factory, TLPStr, ISODatetimeStr
 │       ├── logging_config.py        # Centralized logging, OTX_MCP_LOG_LEVEL env var
 │       └── tools/
-│           ├── __init__.py          # Imports all tools (triggers registration)
-│           ├── indicator_full.py    # indicator_full: all sections for an indicator
-│           ├── indicator_section.py # indicator_section: specific section for an indicator
-│           ├── pulse_details.py     # pulse_details: full pulse metadata by ID
-│           ├── pulse_indicators.py  # pulse_indicators: extract IOCs from a pulse
-│           ├── search_pulses.py     # search_pulses: keyword search across OTX
-│           ├── subscribed_pulses.py # subscribed_pulses: user's subscription feed
-│           ├── create_pulse.py      # create_pulse: create new threat intel pulse (write)
-│           └── my_pulses.py         # my_pulses: list user-created pulses
+│           └── __init__.py          # Phase 1 scaffold; tool modules land in later phases
 └── tests/
     ├── __init__.py
     ├── conftest.py              # Mock client fixture, pkgutil auto-discovery
     ├── test_validation_types.py # TypeAdapter tests for PulseIdStr, clamped_limit types, TLPStr, ISODatetimeStr
-    ├── test_curators.py         # Pure function tests for _curate_*()
-    ├── test_client.py           # Mock OTXv2 SDK instance, test async wrapping
-    └── test_tools.py            # FastMCP Client(mcp) integration tests
+    └── test_client.py           # Mock OTXv2 SDK instance, test async wrapping + get_client()
 ```
 
 ## Key Patterns
@@ -176,13 +165,11 @@ The OTXv2 SDK is synchronous — no httpx MockTransport. Instead:
 
 | Variable | Default | Description |
 |---|---|---|
-| `OTX_MCP_HOST` | `0.0.0.0` | Bind host for HTTP transports |
-| `OTX_MCP_PORT` | `8000` | Bind port for HTTP transports |
-| `OTX_MCP_LOG_LEVEL` | `INFO` | Logging level |
 | `OTX_API_KEY` | — (required) | OTX API key from https://otx.alienvault.com/settings |
+| `OTX_MCP_LOG_LEVEL` | `INFO` | Logging level |
 | `OTX_TIMEOUT` | `60.0` | Timeout in seconds for SDK calls (accounts for SDK retry backoff) |
 
-Loaded via `python-dotenv` with `load_dotenv(override=True)` in `__main__.py`.
+Loaded via `python-dotenv` with `load_dotenv(override=True)` in `__main__.py`. Bind host and port for HTTP transports are configured via the `--host` and `--port` CLI arguments.
 
 ## Dependencies
 
