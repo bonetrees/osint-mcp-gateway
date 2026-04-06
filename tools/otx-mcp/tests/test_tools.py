@@ -5,8 +5,6 @@ Uses the ``tool_client`` fixture from ``conftest.py`` which patches
 lifespan with a mocked SDK.
 """
 
-import pytest
-
 from otx_mcp.client import OTXAPIError
 from tests.conftest import call_tool, call_tool_expect_error
 

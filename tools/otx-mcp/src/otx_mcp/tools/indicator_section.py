@@ -3,6 +3,7 @@
 Targeted alternative to ``indicator_full`` with per-section curation.
 """
 
+from collections.abc import Callable
 from typing import Annotated
 
 from fastmcp import Context
@@ -127,7 +128,7 @@ def _curate_analysis(raw: dict) -> dict:
 
 
 # Section name → curator function
-_SECTION_CURATORS: dict[str, callable] = {
+_SECTION_CURATORS: dict[str, Callable[[dict], dict]] = {
     "general": _curate_general,
     "reputation": _curate_reputation,
     "geo": _curate_geo,
