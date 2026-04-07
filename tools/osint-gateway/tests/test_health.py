@@ -54,7 +54,7 @@ class TestInitialState:
 
     def test_state_has_all_backends(self) -> None:
         monitor = HealthMonitor(interval=0)
-        assert set(monitor.state.keys()) == {"shodan", "dns", "vt", "whois", "ripestat"}
+        assert set(monitor.state.keys()) == {"shodan", "dns", "vt", "whois", "ripestat", "otx"}
 
     def test_summary_before_start(self) -> None:
         monitor = HealthMonitor(interval=0)
