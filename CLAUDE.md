@@ -38,7 +38,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
 | WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.0 — complete, 273 tests | 22 | 9106 | None |
-| OTX | `otx_mcp` | v0.1.0 — in progress, 159 tests | 8 | 9107 | `OTX_API_KEY` |
+| OTX | `otx_mcp` | v0.1.0 — complete, 159 tests | 8 | 9107 | `OTX_API_KEY` |
 | **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 45 (2 local + 43 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
@@ -100,6 +100,7 @@ curl http://localhost:9000/health  # Gateway
 curl http://localhost:9102/health  # Shodan
 curl http://localhost:9104/health  # DNS
 curl http://localhost:9103/health  # VT
+curl http://localhost:9107/health  # OTX
 ```
 
 For per-server dev commands (poetry install, test, lint), see each server's CLAUDE.md.
