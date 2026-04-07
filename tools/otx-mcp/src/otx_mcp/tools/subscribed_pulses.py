@@ -90,7 +90,7 @@ async def subscribed_pulses(
     (e.g., last 24 hours). Capped to first page to avoid downloading
     thousands of pulses.
 
-    For specific pulse details, use ``pulse_details`` with the pulse ID.
+    Use the pulse ID from results to get full metadata or extract IOCs.
 
     Examples:
         (no args — returns up to 20 recent pulses)

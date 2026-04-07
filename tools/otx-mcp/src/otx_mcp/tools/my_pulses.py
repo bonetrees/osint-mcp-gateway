@@ -76,7 +76,7 @@ async def my_pulses(
 ) -> dict:
     """List pulses created by the authenticated OTX user.
 
-    Use to check for duplicates before ``create_pulse``, or to review
+    Use to check for duplicates before creating a new pulse, or to review
     what you've previously documented. Shows subscriber count to gauge
     community interest.
 

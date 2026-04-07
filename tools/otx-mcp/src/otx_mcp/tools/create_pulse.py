@@ -44,6 +44,8 @@ async def create_pulse(  # pylint: disable=too-many-arguments,too-many-positiona
     name: Annotated[
         str,
         Field(
+            min_length=5,
+            max_length=64,
             description="Pulse name (5-64 characters).",
         ),
     ],
@@ -96,7 +98,7 @@ async def create_pulse(  # pylint: disable=too-many-arguments,too-many-positiona
         Field(
             default=True,
             description=(
-                "Whether the pulse is public. Must be false if TLP is "
+                "Whether the pulse is public. Must be False if TLP is "
                 "'red' or 'amber'."
             ),
         ),
@@ -105,19 +107,26 @@ async def create_pulse(  # pylint: disable=too-many-arguments,too-many-positiona
     """Create a new OTX pulse to document threat findings.
 
     This is the only write operation — all other OTX tools are read-only.
-    Use ``my_pulses`` to check existing pulses before creating duplicates.
+    Check your existing pulses first to avoid duplicates.
 
-    Indicator types for creation accept a broader set than
-    ``indicator_full`` — includes "email", "URI", "FilePath", "Mutex",
-    "CIDR" in addition to the API-supported types.
+    Indicator types for creation accept a broader set than indicator
+    lookups — includes "email", "URI", "FilePath", "Mutex", "CIDR"
+    in addition to the standard types.
 
     If TLP is "red" or "amber", the pulse must be private
-    (``public=false``). SDK default TLP is "green" (not "white").
+    (``public=False``). Default TLP is "green" (not "white").
 
     Examples:
         name="Suspicious IPs", indicators=[{"indicator": "1.2.3.4", "type": "IPv4"}]
-        name="APT Report", tags=["apt"], tlp="amber", public=false
+        name="APT Report", tags=["apt"], tlp="amber", public=False
     """
+    # Validate TLP/public cross-field constraint
+    if tlp in ("red", "amber") and public:
+        raise ToolError(
+            f"TLP '{tlp}' requires public=False. "
+            "Red and amber pulses cannot be public."
+        )
+
     client = get_client(ctx)
     logger.info("create_pulse: %s (tlp=%s, public=%s)", name, tlp, public)
     try:

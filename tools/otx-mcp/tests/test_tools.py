@@ -490,11 +490,33 @@ class TestCreatePulse:
 
     async def test_api_error(self, tool_client) -> None:
         client, mock = tool_client
-        mock.create_pulse.side_effect = OTXAPIError("OTX bad request: Name required.")
+        mock.create_pulse.side_effect = OTXAPIError(
+            "OTX bad request: invalid indicator"
+        )
 
         error_text = await call_tool_expect_error(
             (client, mock),
             "create_pulse",
-            {"name": ""},
+            {"name": "Valid Name Here"},
         )
         assert "bad request" in error_text
+
+    async def test_tlp_red_public_rejected(self, tool_client) -> None:
+        _, mock = tool_client
+        error_text = await call_tool_expect_error(
+            tool_client,
+            "create_pulse",
+            {"name": "Test Pulse Name", "tlp": "red", "public": True},
+        )
+        assert "public=False" in error_text
+        mock.create_pulse.assert_not_called()
+
+    async def test_tlp_amber_public_rejected(self, tool_client) -> None:
+        _, mock = tool_client
+        error_text = await call_tool_expect_error(
+            tool_client,
+            "create_pulse",
+            {"name": "Test Pulse Name", "tlp": "amber", "public": True},
+        )
+        assert "public=False" in error_text
+        mock.create_pulse.assert_not_called()
