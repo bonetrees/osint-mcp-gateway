@@ -3,10 +3,13 @@
 Tests use representative SDK-shaped dicts — no async, no mocks.
 """
 
+from otx_mcp.tools.create_pulse import _curate_created_pulse
 from otx_mcp.tools.indicator_full import _curate_indicator_full
+from otx_mcp.tools.my_pulses import _curate_my_pulses
 from otx_mcp.tools.pulse_details import _curate_pulse_details
 from otx_mcp.tools.pulse_indicators import _curate_pulse_indicators
 from otx_mcp.tools.search_pulses import _curate_search_pulses
+from otx_mcp.tools.subscribed_pulses import _curate_subscribed_pulses
 from otx_mcp.tools.indicator_section import (
     _curate_general,
     _curate_reputation,
@@ -589,3 +592,117 @@ class TestCurateSearchPulses:
         raw = {"results": [{"TLP": "Red"}], "count": 1}
         result = _curate_search_pulses(raw, "query")
         assert result["pulses"][0]["tlp"] == "red"
+
+
+# ---------------------------------------------------------------------------
+# my_pulses curator
+# ---------------------------------------------------------------------------
+
+
+class TestCurateMyPulses:
+    """Tests for _curate_my_pulses."""
+
+    def test_wraps_with_count(self) -> None:
+        raw = [
+            {
+                "id": "abc",
+                "name": "My Pulse",
+                "description": "Desc",
+                "created": "2025-01-01",
+                "modified": "2025-06-01",
+                "indicator_count": 5,
+                "subscriber_count": 10,
+                "public": True,
+                "TLP": "GREEN",
+                "tags": ["test"],
+            }
+        ]
+        result = _curate_my_pulses(raw)
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["id"] == "abc"
+        assert result["pulses"][0]["public"] is True
+        assert result["pulses"][0]["subscriber_count"] == 10
+        assert result["pulses"][0]["tlp"] == "green"
+
+    def test_truncates_description(self) -> None:
+        raw = [{"description": "A" * 500}]
+        result = _curate_my_pulses(raw)
+        assert len(result["pulses"][0]["description"]) == 300
+
+    def test_empty_list(self) -> None:
+        result = _curate_my_pulses([])
+        assert result["returned_count"] == 0
+        assert result["pulses"] == []
+
+
+# ---------------------------------------------------------------------------
+# subscribed_pulses curator
+# ---------------------------------------------------------------------------
+
+
+class TestCurateSubscribedPulses:
+    """Tests for _curate_subscribed_pulses."""
+
+    def test_wraps_with_count(self) -> None:
+        raw = [
+            {
+                "id": "def",
+                "name": "Feed Pulse",
+                "description": "Short",
+                "author_name": "analyst",
+                "created": "2025-01-01",
+                "modified": "2025-06-01",
+                "tags": ["apt"],
+                "indicator_count": 20,
+                "TLP": "White",
+            }
+        ]
+        result = _curate_subscribed_pulses(raw)
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["author_name"] == "analyst"
+        assert result["pulses"][0]["tlp"] == "white"
+
+    def test_truncates_description(self) -> None:
+        raw = [{"description": "B" * 400}]
+        result = _curate_subscribed_pulses(raw)
+        assert len(result["pulses"][0]["description"]) == 300
+
+    def test_empty_list(self) -> None:
+        result = _curate_subscribed_pulses([])
+        assert result["returned_count"] == 0
+        assert result["pulses"] == []
+
+
+# ---------------------------------------------------------------------------
+# create_pulse curator
+# ---------------------------------------------------------------------------
+
+
+class TestCurateCreatedPulse:
+    """Tests for _curate_created_pulse."""
+
+    def test_extracts_confirmation_fields(self) -> None:
+        raw = {
+            "id": "new123abc456def789ghi012",
+            "name": "New Pulse",
+            "indicator_count": 3,
+            "created": "2025-06-01T00:00:00",
+            "public": False,
+            "TLP": "AMBER",
+            "description": "dropped",
+            "tags": ["dropped"],
+        }
+        result = _curate_created_pulse(raw)
+        assert result["id"] == "new123abc456def789ghi012"
+        assert result["name"] == "New Pulse"
+        assert result["indicator_count"] == 3
+        assert result["public"] is False
+        assert result["tlp"] == "amber"
+        assert "description" not in result
+        assert "tags" not in result
+
+    def test_empty_raw(self) -> None:
+        result = _curate_created_pulse({})
+        assert result["id"] == ""
+        assert result["indicator_count"] == 0
+        assert result["tlp"] == ""

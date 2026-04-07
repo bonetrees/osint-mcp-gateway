@@ -337,3 +337,186 @@ class TestSearchPulses:
             {"query": "test"},
         )
         assert "unavailable" in error_text
+
+
+# ---------------------------------------------------------------------------
+# my_pulses
+# ---------------------------------------------------------------------------
+
+SAMPLE_MY_PULSES = [
+    {
+        "id": "abc123def456ghi789jkl012",
+        "name": "My Investigation",
+        "description": "Notes",
+        "created": "2025-01-01",
+        "modified": "2025-06-01",
+        "indicator_count": 3,
+        "subscriber_count": 5,
+        "public": True,
+        "TLP": "green",
+        "tags": ["investigation"],
+    }
+]
+
+
+class TestMyPulses:
+    """Integration tests for the my_pulses tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_my_pulses.return_value = SAMPLE_MY_PULSES
+
+        result = await call_tool((client, mock), "my_pulses", {"limit": 10})
+
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["name"] == "My Investigation"
+        assert result["pulses"][0]["public"] is True
+        mock.get_my_pulses.assert_called_once_with(max_items=10)
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_my_pulses.side_effect = OTXAPIError(
+            "OTX API key is invalid or expired"
+        )
+
+        error_text = await call_tool_expect_error((client, mock), "my_pulses", {})
+        assert "invalid or expired" in error_text
+
+
+# ---------------------------------------------------------------------------
+# subscribed_pulses
+# ---------------------------------------------------------------------------
+
+SAMPLE_SUBSCRIBED = [
+    {
+        "id": "def456ghi789jkl012abc345",
+        "name": "Feed Pulse",
+        "description": "From subscription",
+        "author_name": "analyst",
+        "created": "2025-01-01",
+        "modified": "2025-06-01",
+        "tags": ["feed"],
+        "indicator_count": 15,
+        "TLP": "green",
+    }
+]
+
+
+class TestSubscribedPulses:
+    """Integration tests for the subscribed_pulses tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_subscribed_pulses.return_value = SAMPLE_SUBSCRIBED
+
+        result = await call_tool((client, mock), "subscribed_pulses", {"limit": 20})
+
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["author_name"] == "analyst"
+        mock.get_subscribed_pulses.assert_called_once_with(
+            modified_since=None, limit=20
+        )
+
+    async def test_with_modified_since(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_subscribed_pulses.return_value = []
+
+        result = await call_tool(
+            (client, mock),
+            "subscribed_pulses",
+            {"modified_since": "2025-06-01T00:00:00", "limit": 10},
+        )
+
+        assert result["returned_count"] == 0
+        mock.get_subscribed_pulses.assert_called_once_with(
+            modified_since="2025-06-01T00:00:00", limit=10
+        )
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_subscribed_pulses.side_effect = OTXAPIError(
+            "OTX API unavailable after retries"
+        )
+
+        error_text = await call_tool_expect_error(
+            (client, mock), "subscribed_pulses", {}
+        )
+        assert "unavailable" in error_text
+
+
+# ---------------------------------------------------------------------------
+# create_pulse
+# ---------------------------------------------------------------------------
+
+SAMPLE_CREATED = {
+    "id": "new123abc456def789ghi012",
+    "name": "Suspicious IPs",
+    "indicator_count": 2,
+    "created": "2025-06-01T00:00:00",
+    "public": True,
+    "TLP": "green",
+}
+
+
+class TestCreatePulse:
+    """Integration tests for the create_pulse tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.create_pulse.return_value = SAMPLE_CREATED
+
+        result = await call_tool(
+            (client, mock),
+            "create_pulse",
+            {
+                "name": "Suspicious IPs",
+                "indicators": [{"indicator": "1.2.3.4", "type": "IPv4"}],
+                "tlp": "green",
+            },
+        )
+
+        assert result["id"] == "new123abc456def789ghi012"
+        assert result["name"] == "Suspicious IPs"
+        assert result["tlp"] == "green"
+        mock.create_pulse.assert_called_once_with(
+            name="Suspicious IPs",
+            description="",
+            indicators=[{"indicator": "1.2.3.4", "type": "IPv4"}],
+            tags=[],
+            references=[],
+            tlp="green",
+            public=True,
+        )
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.create_pulse.side_effect = OTXAPIError(
+            "OTX bad request: invalid indicator"
+        )
+
+        error_text = await call_tool_expect_error(
+            (client, mock),
+            "create_pulse",
+            {"name": "Valid Name Here"},
+        )
+        assert "bad request" in error_text
+
+    async def test_tlp_red_public_rejected(self, tool_client) -> None:
+        _, mock = tool_client
+        error_text = await call_tool_expect_error(
+            tool_client,
+            "create_pulse",
+            {"name": "Test Pulse Name", "tlp": "red", "public": True},
+        )
+        assert "public=False" in error_text
+        mock.create_pulse.assert_not_called()
+
+    async def test_tlp_amber_public_rejected(self, tool_client) -> None:
+        _, mock = tool_client
+        error_text = await call_tool_expect_error(
+            tool_client,
+            "create_pulse",
+            {"name": "Test Pulse Name", "tlp": "amber", "public": True},
+        )
+        assert "public=False" in error_text
+        mock.create_pulse.assert_not_called()
