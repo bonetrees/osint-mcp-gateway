@@ -34,7 +34,7 @@ def _curate_pulse_details(raw: dict) -> dict:
         "targeted_countries": raw.get("targeted_countries", []),
         "industries": raw.get("industries", []),
         "adversary": raw.get("adversary", ""),
-        "tlp": raw.get("TLP", raw.get("tlp", "")),
+        "tlp": (raw.get("TLP", raw.get("tlp", "")) or "").lower(),
         "references": raw.get("references", []),
         "indicator_count": raw.get("indicator_count", 0),
         "subscriber_count": raw.get("subscriber_count", 0),

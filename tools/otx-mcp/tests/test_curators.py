@@ -438,7 +438,7 @@ class TestCuratePulseDetails:
         assert "votes_count" not in result
 
     def test_tlp_uppercase_to_lowercase(self) -> None:
-        raw = {"TLP": "amber"}
+        raw = {"TLP": "AMBER"}
         result = _curate_pulse_details(raw)
         assert result["tlp"] == "amber"
 
@@ -586,6 +586,6 @@ class TestCurateSearchPulses:
         assert result["exact_match"] is None
 
     def test_tlp_uppercase_to_lowercase(self) -> None:
-        raw = {"results": [{"TLP": "red"}], "count": 1}
+        raw = {"results": [{"TLP": "Red"}], "count": 1}
         result = _curate_search_pulses(raw, "query")
         assert result["pulses"][0]["tlp"] == "red"

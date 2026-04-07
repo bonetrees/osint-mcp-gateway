@@ -38,7 +38,7 @@ def _curate_pulse_summary(pulse: dict) -> dict:
         "modified": pulse.get("modified", ""),
         "tags": pulse.get("tags", []),
         "adversary": pulse.get("adversary", ""),
-        "tlp": pulse.get("TLP", pulse.get("tlp", "")),
+        "tlp": (pulse.get("TLP", pulse.get("tlp", "")) or "").lower(),
         "indicator_count": pulse.get("indicator_count", 0),
         "subscriber_count": pulse.get("subscriber_count", 0),
         "malware_families": pulse.get("malware_families", []),
