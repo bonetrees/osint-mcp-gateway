@@ -246,14 +246,15 @@ class TestPulseDetails:
 
     async def test_api_error(self, tool_client) -> None:
         client, mock = tool_client
+        pulse_id = "abc123def456ghi789jkl012"
         mock.get_pulse_details.side_effect = OTXAPIError(
-            "OTX resource not found: pulse_details(bad_id)"
+            f"OTX resource not found: pulse_details({pulse_id})"
         )
 
         error_text = await call_tool_expect_error(
             (client, mock),
             "pulse_details",
-            {"pulse_id": "abc123def456ghi789jkl012"},
+            {"pulse_id": pulse_id},
         )
         assert "not found" in error_text
 
