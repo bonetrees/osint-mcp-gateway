@@ -51,6 +51,17 @@ services:
     restart: unless-stopped
     read_only: true
 
+  # AlienVault OTX MCP Server
+  otx:
+    build: ./tools/otx-mcp
+    ports:
+      - "127.0.0.1:9107:8000"
+    environment:
+      - OTX_API_KEY=${OTX_API_KEY}
+      - OTX_MCP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    read_only: true
+
   # OSINT Gateway — aggregates all backends
   osint-gateway:
     build: ./tools/osint-gateway
@@ -63,11 +74,13 @@ services:
       - VT_MCP_URL=http://virustotal:8000/mcp
       - WHOIS_MCP_URL=http://whois:8000/mcp
       - RIPESTAT_MCP_URL=http://ripestat:8000/mcp
+      - OTX_MCP_URL=http://otx:8000/mcp
     depends_on:
       - shodan
       - dns-osint
       - virustotal
       - whois
       - ripestat
+      - otx
     restart: unless-stopped
     read_only: true

@@ -37,6 +37,11 @@ BACKENDS: dict[str, dict] = {
         "display_name": "RIPEStat",
         "description": "BGP routing, prefix analysis, DNS delegation, and RPKI validation via RIPE NCC",
     },
+    "otx": {
+        "url": os.getenv("OTX_MCP_URL", "http://otx:8000/mcp"),
+        "display_name": "AlienVault OTX",
+        "description": "Community threat intelligence — indicator enrichment, pulse exploration, IOC extraction",
+    },
 }
 
 
