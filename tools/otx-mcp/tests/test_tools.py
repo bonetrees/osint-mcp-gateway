@@ -149,3 +149,190 @@ class TestIndicatorSection:
             {"indicator_type": "IPv4", "indicator": "0.0.0.0", "section": "general"},
         )
         assert "not found" in error_text
+
+
+# ---------------------------------------------------------------------------
+# Sample data — pulse tools
+# ---------------------------------------------------------------------------
+
+SAMPLE_PULSE = {
+    "id": "abc123def456ghi789jkl012",
+    "name": "APT29 Campaign",
+    "description": "Detailed description of the campaign",
+    "author_name": "researcher",
+    "created": "2025-01-01T00:00:00",
+    "modified": "2025-06-01T00:00:00",
+    "tags": ["apt29"],
+    "targeted_countries": ["US"],
+    "industries": ["government"],
+    "adversary": "APT29",
+    "TLP": "green",
+    "references": ["https://example.com"],
+    "indicator_count": 10,
+    "subscriber_count": 50,
+    "malware_families": ["WellMess"],
+    "attack_ids": ["T1566"],
+    "indicators": [{"indicator": "8.8.8.8", "type": "IPv4"}],
+}
+
+SAMPLE_INDICATORS = [
+    {
+        "indicator": "8.8.8.8",
+        "type": "IPv4",
+        "title": "",
+        "description": "",
+        "created": "2025-01-01",
+        "is_active": 1,
+        "role": "c2",
+    },
+    {
+        "indicator": "evil.com",
+        "type": "domain",
+        "title": "C2 domain",
+        "description": "Known C2",
+        "created": "2025-01-02",
+        "is_active": 0,
+        "role": None,
+    },
+]
+
+SAMPLE_SEARCH = {
+    "results": [
+        {
+            "id": "abc123def456ghi789jkl012",
+            "name": "Ransomware Report",
+            "description": "Short desc",
+            "author_name": "analyst",
+            "created": "2025-01-01",
+            "modified": "2025-06-01",
+            "tags": ["ransomware"],
+            "adversary": "",
+            "TLP": "white",
+            "indicator_count": 5,
+            "subscriber_count": 20,
+            "malware_families": [],
+            "attack_ids": [],
+            "targeted_countries": [],
+        }
+    ],
+    "count": 42,
+    "exact_match": None,
+}
+
+
+# ---------------------------------------------------------------------------
+# pulse_details
+# ---------------------------------------------------------------------------
+
+
+class TestPulseDetails:
+    """Integration tests for the pulse_details tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_pulse_details.return_value = SAMPLE_PULSE
+
+        result = await call_tool(
+            (client, mock),
+            "pulse_details",
+            {"pulse_id": "abc123def456ghi789jkl012"},
+        )
+
+        assert result["id"] == "abc123def456ghi789jkl012"
+        assert result["name"] == "APT29 Campaign"
+        assert result["tlp"] == "green"
+        assert "indicators" not in result
+        mock.get_pulse_details.assert_called_once_with("abc123def456ghi789jkl012")
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_pulse_details.side_effect = OTXAPIError(
+            "OTX resource not found: pulse_details(bad_id)"
+        )
+
+        error_text = await call_tool_expect_error(
+            (client, mock),
+            "pulse_details",
+            {"pulse_id": "abc123def456ghi789jkl012"},
+        )
+        assert "not found" in error_text
+
+
+# ---------------------------------------------------------------------------
+# pulse_indicators
+# ---------------------------------------------------------------------------
+
+
+class TestPulseIndicators:
+    """Integration tests for the pulse_indicators tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_pulse_indicators.return_value = SAMPLE_INDICATORS
+
+        result = await call_tool(
+            (client, mock),
+            "pulse_indicators",
+            {"pulse_id": "abc123def456ghi789jkl012", "limit": 100},
+        )
+
+        assert result["pulse_id"] == "abc123def456ghi789jkl012"
+        assert result["returned_count"] == 2
+        assert result["indicators"][0]["indicator"] == "8.8.8.8"
+        assert result["indicators"][0]["is_active"] is True
+        assert result["indicators"][1]["is_active"] is False
+        mock.get_pulse_indicators.assert_called_once_with(
+            "abc123def456ghi789jkl012", limit=100
+        )
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.get_pulse_indicators.side_effect = OTXAPIError(
+            "OTX API key is invalid or expired"
+        )
+
+        error_text = await call_tool_expect_error(
+            (client, mock),
+            "pulse_indicators",
+            {"pulse_id": "abc123def456ghi789jkl012"},
+        )
+        assert "invalid or expired" in error_text
+
+
+# ---------------------------------------------------------------------------
+# search_pulses
+# ---------------------------------------------------------------------------
+
+
+class TestSearchPulses:
+    """Integration tests for the search_pulses tool."""
+
+    async def test_success(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.search_pulses.return_value = SAMPLE_SEARCH
+
+        result = await call_tool(
+            (client, mock),
+            "search_pulses",
+            {"query": "ransomware", "limit": 10},
+        )
+
+        assert result["query"] == "ransomware"
+        assert result["count"] == 42
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["name"] == "Ransomware Report"
+        assert result["pulses"][0]["tlp"] == "white"
+        mock.search_pulses.assert_called_once_with("ransomware", max_results=10)
+
+    async def test_api_error(self, tool_client) -> None:
+        client, mock = tool_client
+        mock.search_pulses.side_effect = OTXAPIError(
+            "OTX API unavailable after retries"
+        )
+
+        error_text = await call_tool_expect_error(
+            (client, mock),
+            "search_pulses",
+            {"query": "test"},
+        )
+        assert "unavailable" in error_text

@@ -4,6 +4,9 @@ Tests use representative SDK-shaped dicts — no async, no mocks.
 """
 
 from otx_mcp.tools.indicator_full import _curate_indicator_full
+from otx_mcp.tools.pulse_details import _curate_pulse_details
+from otx_mcp.tools.pulse_indicators import _curate_pulse_indicators
+from otx_mcp.tools.search_pulses import _curate_search_pulses
 from otx_mcp.tools.indicator_section import (
     _curate_general,
     _curate_reputation,
@@ -390,3 +393,199 @@ class TestCurateIndicatorSection:
         raw = {"pulse_info": {"count": 0, "pulses": []}, "sections": ["general"]}
         result = _curate_indicator_section(raw, "IPv4", "8.8.8.8", "general")
         assert result["data"]["pulse_count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# pulse_details curator
+# ---------------------------------------------------------------------------
+
+
+class TestCuratePulseDetails:
+    """Tests for _curate_pulse_details."""
+
+    def test_extracts_all_fields(self) -> None:
+        raw = {
+            "id": "abc123def456ghi789jkl012",
+            "name": "APT29 Campaign",
+            "description": "Full description here",
+            "author_name": "researcher",
+            "created": "2025-01-01T00:00:00",
+            "modified": "2025-06-01T00:00:00",
+            "tags": ["apt29", "cozy-bear"],
+            "targeted_countries": ["US", "UK"],
+            "industries": ["government"],
+            "adversary": "APT29",
+            "TLP": "green",
+            "references": ["https://example.com/report"],
+            "indicator_count": 42,
+            "subscriber_count": 100,
+            "malware_families": ["WellMess"],
+            "attack_ids": ["T1566"],
+            "indicators": [{"indicator": "8.8.8.8", "type": "IPv4"}],
+            "is_author": False,
+            "votes_count": 5,
+        }
+        result = _curate_pulse_details(raw)
+        assert result["id"] == "abc123def456ghi789jkl012"
+        assert result["name"] == "APT29 Campaign"
+        assert result["description"] == "Full description here"
+        assert result["tlp"] == "green"
+        assert result["adversary"] == "APT29"
+        assert result["indicator_count"] == 42
+        assert result["attack_ids"] == ["T1566"]
+        assert "indicators" not in result
+        assert "is_author" not in result
+        assert "votes_count" not in result
+
+    def test_tlp_uppercase_to_lowercase(self) -> None:
+        raw = {"TLP": "amber"}
+        result = _curate_pulse_details(raw)
+        assert result["tlp"] == "amber"
+
+    def test_empty_raw(self) -> None:
+        result = _curate_pulse_details({})
+        assert result["id"] == ""
+        assert result["name"] == ""
+        assert result["tags"] == []
+        assert result["indicator_count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# pulse_indicators curator
+# ---------------------------------------------------------------------------
+
+
+class TestCuratePulseIndicators:
+    """Tests for _curate_pulse_indicators."""
+
+    def test_wraps_with_metadata(self) -> None:
+        raw = [
+            {
+                "indicator": "8.8.8.8",
+                "type": "IPv4",
+                "title": "",
+                "description": "",
+                "created": "2025-01-01",
+                "is_active": 1,
+                "role": "c2",
+                "expiration": None,
+                "id": 12345,
+                "content": "",
+                "access_type": "public",
+                "access_reason": "",
+            }
+        ]
+        result = _curate_pulse_indicators(raw, "abc123def456ghi789jkl012")
+        assert result["pulse_id"] == "abc123def456ghi789jkl012"
+        assert result["returned_count"] == 1
+        assert len(result["indicators"]) == 1
+
+    def test_is_active_int_to_bool(self) -> None:
+        raw = [
+            {"indicator": "8.8.8.8", "is_active": 1},
+            {"indicator": "1.1.1.1", "is_active": 0},
+        ]
+        result = _curate_pulse_indicators(raw, "pulse123")
+        assert result["indicators"][0]["is_active"] is True
+        assert result["indicators"][1]["is_active"] is False
+
+    def test_drops_excluded_fields(self) -> None:
+        raw = [
+            {
+                "indicator": "evil.com",
+                "type": "domain",
+                "expiration": "2026-01-01",
+                "id": 999,
+                "content": "some content",
+                "access_type": "public",
+                "access_reason": "subscribed",
+            }
+        ]
+        result = _curate_pulse_indicators(raw, "pulse123")
+        entry = result["indicators"][0]
+        assert entry["indicator"] == "evil.com"
+        assert "expiration" not in entry
+        assert "id" not in entry
+        assert "content" not in entry
+        assert "access_type" not in entry
+        assert "access_reason" not in entry
+
+    def test_empty_list(self) -> None:
+        result = _curate_pulse_indicators([], "pulse123")
+        assert result["returned_count"] == 0
+        assert result["indicators"] == []
+
+    def test_role_null(self) -> None:
+        raw = [{"indicator": "8.8.8.8", "role": None}]
+        result = _curate_pulse_indicators(raw, "pulse123")
+        assert result["indicators"][0]["role"] is None
+
+
+# ---------------------------------------------------------------------------
+# search_pulses curator
+# ---------------------------------------------------------------------------
+
+
+class TestCurateSearchPulses:
+    """Tests for _curate_search_pulses."""
+
+    def test_extracts_count_and_exact_match(self) -> None:
+        raw = {
+            "results": [
+                {
+                    "id": "abc",
+                    "name": "Test Pulse",
+                    "description": "Short desc",
+                    "author_name": "user",
+                    "created": "2025-01-01",
+                    "modified": "2025-06-01",
+                    "tags": ["test"],
+                    "adversary": "",
+                    "TLP": "white",
+                    "indicator_count": 5,
+                    "subscriber_count": 10,
+                    "malware_families": [],
+                    "attack_ids": [],
+                    "targeted_countries": [],
+                }
+            ],
+            "count": 42,
+            "exact_match": {"indicator": "8.8.8.8", "type": "IPv4"},
+        }
+        result = _curate_search_pulses(raw, "test query")
+        assert result["query"] == "test query"
+        assert result["count"] == 42
+        assert result["exact_match"] == {"indicator": "8.8.8.8", "type": "IPv4"}
+        assert result["returned_count"] == 1
+        assert result["pulses"][0]["id"] == "abc"
+        assert result["pulses"][0]["tlp"] == "white"
+
+    def test_description_truncated(self) -> None:
+        long_desc = "A" * 500
+        raw = {
+            "results": [{"description": long_desc}],
+            "count": 1,
+        }
+        result = _curate_search_pulses(raw, "query")
+        assert len(result["pulses"][0]["description"]) == 300
+
+    def test_description_not_truncated_when_short(self) -> None:
+        raw = {
+            "results": [{"description": "Short"}],
+            "count": 1,
+        }
+        result = _curate_search_pulses(raw, "query")
+        assert result["pulses"][0]["description"] == "Short"
+
+    def test_empty_results(self) -> None:
+        raw = {"results": [], "count": 0, "exact_match": None}
+        result = _curate_search_pulses(raw, "nothing")
+        assert result["count"] == 0
+        assert result["returned_count"] == 0
+        assert result["pulses"] == []
+        assert result["exact_match"] is None
+
+    def test_tlp_uppercase_to_lowercase(self) -> None:
+        raw = {"results": [{"TLP": "red"}], "count": 1}
+        result = _curate_search_pulses(raw, "query")
+        assert result["pulses"][0]["tlp"] == "red"
