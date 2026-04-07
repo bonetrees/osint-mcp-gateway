@@ -1,6 +1,6 @@
 # OTX MCP Server
 
-MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 5 of 8 tools operational (indicator enrichment + pulse read). Requires API key.
+MCP server providing Claude with AlienVault OTX community threat intelligence — indicator enrichment, pulse exploration, IOC extraction, and pulse creation. Wraps the official OTXv2 Python SDK (synchronous, `requests`-based) with async dispatch via `anyio.to_thread.run_sync()`. 8 of 8 tools operational. Requires API key.
 Supports streamable HTTP (recommended), SSE (legacy), and stdio (local dev) transports.
 
 ## Commands
@@ -37,7 +37,10 @@ tools/otx-mcp/
 │           ├── indicator_section.py # indicator_section: specific section with per-section curation
 │           ├── pulse_details.py     # pulse_details: full pulse metadata by ID
 │           ├── pulse_indicators.py  # pulse_indicators: extract IOCs from a pulse
-│           └── search_pulses.py     # search_pulses: keyword search across OTX
+│           ├── search_pulses.py     # search_pulses: keyword search across OTX
+│           ├── subscribed_pulses.py # subscribed_pulses: user's subscription feed
+│           ├── create_pulse.py      # create_pulse: create new pulse (write operation)
+│           └── my_pulses.py         # my_pulses: list user-created pulses
 └── tests/
     ├── __init__.py
     ├── conftest.py              # Mock client fixture, pkgutil auto-discovery
