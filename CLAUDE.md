@@ -38,7 +38,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | VirusTotal | `vt_mcp` | v0.1.0 — mature, 155 tests | 6 | 9103 | `VT_API_KEY` |
 | WHOIS | `whois_mcp` | v0.1.0 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.0 — complete, 273 tests | 22 | 9106 | None |
-| OTX | `otx_mcp` | v0.1.0 — in progress, 123 tests | 2 (8 planned) | 9107 | `OTX_API_KEY` |
+| OTX | `otx_mcp` | v0.1.0 — in progress, 142 tests | 5 (8 planned) | 9107 | `OTX_API_KEY` |
 | **Gateway** | `osint_gateway` | v0.1.0 — 40 tests | 45 (2 local + 43 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
