@@ -107,7 +107,7 @@ When auditing a specific phase, audit against the phase definition in that serve
 ## 5. Gateway Composition
 *(Source: OSINT Gateway PRD and implementation)*
 
-The `osint-gateway` aggregates backend servers using `gateway.mount(FastMCP.as_proxy(url), prefix=name)`. Use `HealthMonitor` in the gateway lifespan. Gateway backend keys: `shodan`, `dns`, `vt`, `whois`.
+The `osint-gateway` aggregates backend servers using `gateway.mount(FastMCP.as_proxy(url), prefix=name)`. Use `HealthMonitor` in the gateway lifespan. Gateway backend keys: `shodan`, `dns`, `vt`, `whois`, `ripestat`, `otx`.
 
 ## 6. Audit Guide: What to Check
 
