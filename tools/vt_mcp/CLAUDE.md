@@ -104,7 +104,7 @@ Four layers — all must pass before a phase is complete:
 
 ## Known Considerations
 
-- IPv6 addresses not yet supported (validator rejects them — planned for v0.2.0)
+- IPv6 addresses not yet supported (validator rejects them — deferred to a future version)
 - `vt_search` uses `vt.Client.iterator()` for VT Intelligence — this is a premium/enterprise feature. Free API keys will get an API error.
 - `vt-py` uses aiohttp internally. If aiohttp causes event loop issues during testing, ensure `pytest-asyncio` is configured with `asyncio_mode = "auto"` in `pyproject.toml`.
 - `get_client()` accesses `ctx.request_context.lifespan_context["client"]` — swap for a public accessor when FastMCP provides one.
