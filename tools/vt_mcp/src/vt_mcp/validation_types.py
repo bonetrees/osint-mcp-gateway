@@ -11,7 +11,8 @@ Types:
     IPv4Str        — validated IPv4 address string
     URLStr         — validated URL string (http/https)
     SearchQueryStr — non-empty search query string (max 1000 chars)
-    SearchLimit    — integer silently clamped to [1, 300]
+    SearchLimit       — integer silently clamped to [1, 300]
+    RelationshipLimit — integer silently clamped to [1, 200]
 """
 
 import re

@@ -96,9 +96,14 @@ def _curate_ip_report(
         bundled = raw.get("relationships", {}).get("resolutions", {}).get("data", [])
         records = []
         for item in bundled[:resolutions_limit]:
-            # Descriptor ID is "<ip><hostname>" — strip IP prefix
+            # Descriptor ID is expected to be "<ip><hostname>".
+            # Guard the prefix check so unexpected formats do not
+            # silently corrupt the parsed hostname.
             descriptor_id = item.get("id", "")
-            hostname = descriptor_id[len(ip) :] if descriptor_id else ""
+            if descriptor_id and ip and descriptor_id.startswith(ip):
+                hostname = descriptor_id[len(ip) :]
+            else:
+                hostname = descriptor_id or ""
             records.append({"hostname": hostname})
         result["resolutions"] = {
             "returned_count": len(records),
