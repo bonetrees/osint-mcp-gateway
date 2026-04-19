@@ -66,7 +66,7 @@ async def vt_ip_report(
         - See if an IP is associated with malware C2
 
     Tips:
-        - Only IPv4 is supported (IPv6 planned for v0.2.0)
+        - Only IPv4 is supported.
         - `owner` is the AS organization name (e.g. "GOOGLE")
         - Negative `reputation` suggests malicious activity
     """

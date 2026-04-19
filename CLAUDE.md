@@ -100,6 +100,8 @@ curl http://localhost:9000/health  # Gateway
 curl http://localhost:9102/health  # Shodan
 curl http://localhost:9104/health  # DNS
 curl http://localhost:9103/health  # VT
+curl http://localhost:9105/health  # WHOIS
+curl http://localhost:9106/health  # RIPEStat
 curl http://localhost:9107/health  # OTX
 ```
 
@@ -111,6 +113,8 @@ For per-server dev commands (poetry install, test, lint), see each server's CLAU
 cd tools/shodan_mcp && poetry install && poetry run pytest tests/ -v
 cd tools/dns-osint-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/vt_mcp && poetry install && poetry run pytest tests/ -v
+cd tools/whois-mcp && poetry install && poetry run pytest tests/ -v
+cd tools/ripestat-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/otx-mcp && poetry install && poetry run pytest tests/ -v
 cd tools/osint-gateway && poetry install && poetry run pytest tests/ -v
 ```
@@ -119,7 +123,7 @@ Each server is a standalone Poetry project. Dependencies, tests, and linting are
 
 ## Adding a New Server
 
-1. Copy the structure from an existing server (VT is the most recent reference)
+1. Copy the structure from an existing server (RIPEStat or OTX are the most recent references)
 2. Follow `docs/MCP_SERVER_TEMPLATE.md` for the full pattern
 3. Add service to `docker-compose.yml` with next available port
 4. Create server-specific CLAUDE.md with commands, architecture, and gotchas
