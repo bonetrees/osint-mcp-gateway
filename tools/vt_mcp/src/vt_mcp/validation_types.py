@@ -19,6 +19,10 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
+from .logging_config import setup_logging
+
+logger = setup_logging("vt-mcp.validation")
+
 
 # ---------------------------------------------------------------------------
 # FileHashStr
@@ -220,3 +224,34 @@ def clamp_search_limit(value: int) -> int:
 
 SearchLimit = Annotated[int, AfterValidator(clamp_search_limit)]
 """An integer silently clamped to [1, 300]."""
+
+
+# ---------------------------------------------------------------------------
+# RelationshipLimit
+# ---------------------------------------------------------------------------
+
+_REL_LIMIT_MIN: int = 1
+_REL_LIMIT_MAX: int = 200
+REL_LIMIT_DEFAULT: int = 50
+
+
+def clamp_relationship_limit(value: int) -> int:
+    """Clamp *value* to ``[1, 200]``.
+
+    Values outside the range are adjusted to the nearest bound and
+    a DEBUG message is logged.
+
+    Args:
+        value: Limit value to clamp.
+
+    Returns:
+        Clamped integer within [1, 200].
+    """
+    clamped = max(_REL_LIMIT_MIN, min(value, _REL_LIMIT_MAX))
+    if clamped != value:
+        logger.debug("Relationship limit %d clamped to %d", value, clamped)
+    return clamped
+
+
+RelationshipLimit = Annotated[int, AfterValidator(clamp_relationship_limit)]
+"""An integer silently clamped to [1, 200]."""

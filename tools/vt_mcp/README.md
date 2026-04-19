@@ -6,8 +6,8 @@ An MCP (Model Context Protocol) server that provides Claude with access to [Viru
 
 - **File Report**: Look up files by SHA-256, SHA-1, or MD5 hash for detection summaries
 - **URL Report**: Check URLs against 70+ security vendors for malicious/phishing flags
-- **Domain Report**: Get domain reputation, DNS records, registrar info, and threat categories
-- **IP Report**: Look up IP address reputation, ASN, owner, and security vendor verdicts
+- **Domain Report**: Get domain reputation, DNS records, registrar info, subdomains, HTTPS certificate, and threat categories
+- **IP Report**: Look up IP address reputation, ASN, owner, resolutions, and security vendor verdicts
 - **URL Scan**: Submit URLs to VirusTotal for fresh analysis (write operation)
 - **Intelligence Search**: Query VirusTotal's database with VT Intelligence syntax (premium)
 
@@ -204,24 +204,30 @@ Look up a URL on VirusTotal and return a detection summary.
 - "Check this URL on VirusTotal: http://example.com"
 
 ### 3. `domain_report`
-Look up a domain on VirusTotal and return reputation and DNS info.
+Look up a domain on VirusTotal and return reputation, DNS info, subdomains, and HTTPS certificate.
 
 **Parameters:**
 - `domain` (required): Domain name to look up
+- `subdomains_limit` (optional): Maximum subdomains to return (1-200, default: 50). Default mode caps at ~20 due to VT's bundled limit.
+- `enrich` (optional): Set to `true` to fetch full subdomain details via a second API call (credit cost: 2). Default mode returns subdomain names only (credit cost: 1).
 
 **Example queries:**
 - "What's the VirusTotal reputation for example.com?"
 - "Show me DNS records and threat info for suspicious-domain.xyz"
+- "Get enriched subdomain data for example.com with enrich=true"
 
 ### 4. `ip_report`
-Look up an IP address on VirusTotal and return reputation and network info.
+Look up an IP address on VirusTotal and return reputation, network info, and resolutions.
 
 **Parameters:**
 - `ip` (required): IPv4 address to look up
+- `resolutions_limit` (optional): Maximum resolutions to return (1-200, default: 50). Default mode caps at ~20 due to VT's bundled limit.
+- `enrich` (optional): Set to `true` to fetch full resolution details with detection stats via a second API call (credit cost: 2). Default mode returns hostnames only (credit cost: 1).
 
 **Example queries:**
 - "Check the reputation of 8.8.8.8 on VirusTotal"
 - "What does VirusTotal know about IP 192.168.1.1?"
+- "Get enriched resolution data for 8.8.8.8 with enrich=true"
 
 ### 5. `url_scan`
 Submit a URL to VirusTotal for scanning (write operation).
@@ -258,6 +264,7 @@ VirusTotal enforces rate limits based on your API tier:
 
 - `vt_search` (VT Intelligence) requires a **Premium or Enterprise** API key
 - All other tools work with the free tier, subject to rate limits
+- `ip_report` and `domain_report` with `enrich=True` make **2 API calls** (1 for main report + 1 for relationship data)
 - The server does not implement client-side rate limiting — VT's API returns quota errors directly
 
 ## Logging
@@ -283,22 +290,22 @@ src/vt_mcp/
 ├── __main__.py          # CLI entrypoint, transport selection (stdio / streamable-http / sse)
 ├── server.py            # FastMCP instance + lifespan-managed client + transport config
 ├── client.py            # VirusTotalClient — async wrapper around vt-py SDK
-├── validation_types.py  # Pydantic Annotated types: FileHashStr, DomainStr, IPv4Str, URLStr, SearchQueryStr, SearchLimit
+├── validation_types.py  # Pydantic Annotated types: FileHashStr, DomainStr, IPv4Str, URLStr, SearchQueryStr, SearchLimit, RelationshipLimit
 ├── logging_config.py    # Python stdlib logging setup
 └── tools/               # One module per tool, each a @mcp.tool() decorated function
     ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
     ├── _curation_helpers.py  # Shared helpers: extract_detection_stats, extract_top_detections, format_timestamp
     ├── file_report.py   # vt_file_report: hash → detection summary + metadata
     ├── url_report.py    # vt_url_report: URL → detection summary + categories
-    ├── domain_report.py # vt_domain_report: domain → reputation + DNS + registrar
-    ├── ip_report.py     # vt_ip_report: IP → reputation + ASN + owner
+    ├── domain_report.py # vt_domain_report: domain → reputation + DNS + registrar + subdomains + cert
+    ├── ip_report.py     # vt_ip_report: IP → reputation + ASN + owner + resolutions
     ├── url_scan.py      # vt_url_scan: submit URL for scanning (write operation)
     └── search.py        # vt_search: VT Intelligence queries (premium feature)
 ```
 
 ### Dependencies
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, serialization)
-- `vt-py` (>=0.18.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
+- `vt-py` (>=0.22.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
 - `python-dotenv` (>=1.0.0, <2.0.0) — `.env` file loading
 
 ### Python Version

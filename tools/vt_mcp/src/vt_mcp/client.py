@@ -168,7 +168,9 @@ class VirusTotalClient:
         """
         logger.info("Getting domain report for: %s", domain)
         try:
-            obj = await self.vt.get_object_async(f"/domains/{domain}")
+            obj = await self.vt.get_object_async(
+                f"/domains/{domain}?relationships=subdomains"
+            )
             return obj.to_dict()
         except vt.APIError as exc:
             logger.error("VT API error for domain %s: %s", domain, exc)
@@ -188,10 +190,78 @@ class VirusTotalClient:
         """
         logger.info("Getting IP report for: %s", ip)
         try:
-            obj = await self.vt.get_object_async(f"/ip_addresses/{ip}")
+            obj = await self.vt.get_object_async(
+                f"/ip_addresses/{ip}?relationships=resolutions"
+            )
             return obj.to_dict()
         except vt.APIError as exc:
             logger.error("VT API error for IP %s: %s", ip, exc)
+            raise VirusTotalAPIError(code=exc.code, message=str(exc)) from exc
+
+    async def get_ip_resolutions_enriched(self, ip: str, limit: int = 50) -> list[dict]:
+        """Get enriched resolutions for an IP address.
+
+        Uses ``vt.Client.iterator()`` to fetch full resolution objects
+        from the dedicated relationship endpoint.
+
+        Args:
+            ip: The IPv4 address to look up.
+            limit: Maximum number of resolutions (default: 50).
+
+        Returns:
+            List of resolution objects as dictionaries.
+
+        Raises:
+            VirusTotalAPIError: If the API call fails.
+        """
+        logger.info("Getting enriched resolutions for IP: %s (limit=%d)", ip, limit)
+        try:
+            results: list[dict] = []
+            async_iterator = self.vt.iterator(
+                f"/ip_addresses/{ip}/resolutions",
+                limit=limit,
+            )
+            async for obj in async_iterator:
+                results.append(obj.to_dict())
+            return results
+        except vt.APIError as exc:
+            logger.error("VT API error for IP resolutions %s: %s", ip, exc)
+            raise VirusTotalAPIError(code=exc.code, message=str(exc)) from exc
+
+    async def get_domain_subdomains_enriched(
+        self, domain: str, limit: int = 50
+    ) -> list[dict]:
+        """Get enriched subdomains for a domain.
+
+        Uses ``vt.Client.iterator()`` to fetch full domain objects for
+        each subdomain from the dedicated relationship endpoint.
+
+        Args:
+            domain: The domain name to look up.
+            limit: Maximum number of subdomains (default: 50).
+
+        Returns:
+            List of subdomain objects as dictionaries.
+
+        Raises:
+            VirusTotalAPIError: If the API call fails.
+        """
+        logger.info(
+            "Getting enriched subdomains for domain: %s (limit=%d)",
+            domain,
+            limit,
+        )
+        try:
+            results: list[dict] = []
+            async_iterator = self.vt.iterator(
+                f"/domains/{domain}/subdomains",
+                limit=limit,
+            )
+            async for obj in async_iterator:
+                results.append(obj.to_dict())
+            return results
+        except vt.APIError as exc:
+            logger.error("VT API error for domain subdomains %s: %s", domain, exc)
             raise VirusTotalAPIError(code=exc.code, message=str(exc)) from exc
 
     async def scan_url(self, url: str) -> dict:

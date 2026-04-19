@@ -151,7 +151,9 @@ class TestGetDomainReport:
         async with client:
             result = await client.get_domain_report("example.com")
 
-        mock_instance.get_object_async.assert_awaited_once_with("/domains/example.com")
+        mock_instance.get_object_async.assert_awaited_once_with(
+            "/domains/example.com?relationships=subdomains"
+        )
         assert result == mock_vt_object.to_dict()
 
 
@@ -170,7 +172,9 @@ class TestGetIpReport:
         async with client:
             result = await client.get_ip_report("8.8.8.8")
 
-        mock_instance.get_object_async.assert_awaited_once_with("/ip_addresses/8.8.8.8")
+        mock_instance.get_object_async.assert_awaited_once_with(
+            "/ip_addresses/8.8.8.8?relationships=resolutions"
+        )
         assert result == mock_vt_object.to_dict()
 
 
@@ -264,6 +268,108 @@ class TestSearch:
             params={"query": "malware"},
             limit=10,
         )
+
+
+class TestGetIpResolutionsEnriched:
+    """Tests for get_ip_resolutions_enriched()."""
+
+    @patch("vt_mcp.client.vt.Client")
+    async def test_iterator_pattern_with_limit(self, mock_vt_cls: MagicMock) -> None:
+        obj1 = MagicMock(spec=vt.Object)
+        obj1.to_dict.return_value = {
+            "attributes": {"host_name": "dns.google", "date": 1700000000},
+        }
+
+        mock_instance = AsyncMock()
+
+        async def mock_async_iter():
+            for obj in [obj1]:
+                yield obj
+
+        mock_instance.iterator = MagicMock(return_value=mock_async_iter())
+        mock_vt_cls.return_value = mock_instance
+
+        client = VirusTotalClient(api_key="test-key")
+        async with client:
+            results = await client.get_ip_resolutions_enriched("8.8.8.8", limit=100)
+
+        assert results == [obj1.to_dict.return_value]
+        mock_instance.iterator.assert_called_once_with(
+            "/ip_addresses/8.8.8.8/resolutions",
+            limit=100,
+        )
+
+    @patch("vt_mcp.client.vt.Client")
+    async def test_error_translation(self, mock_vt_cls: MagicMock) -> None:
+        mock_instance = AsyncMock()
+
+        async def mock_iterator_error():
+            if False:
+                yield
+            raise vt.APIError("QuotaExceededError", "Rate limit exceeded")
+
+        mock_instance.iterator = MagicMock(return_value=mock_iterator_error())
+        mock_vt_cls.return_value = mock_instance
+
+        client = VirusTotalClient(api_key="test-key")
+        async with client:
+            with pytest.raises(VirusTotalAPIError) as exc_info:
+                await client.get_ip_resolutions_enriched("8.8.8.8")
+
+        assert exc_info.value.code == "QuotaExceededError"
+
+
+class TestGetDomainSubdomainsEnriched:
+    """Tests for get_domain_subdomains_enriched()."""
+
+    @patch("vt_mcp.client.vt.Client")
+    async def test_iterator_pattern_with_limit(self, mock_vt_cls: MagicMock) -> None:
+        obj1 = MagicMock(spec=vt.Object)
+        obj1.to_dict.return_value = {
+            "type": "domain",
+            "id": "www.example.com",
+            "attributes": {"reputation": 10},
+        }
+
+        mock_instance = AsyncMock()
+
+        async def mock_async_iter():
+            for obj in [obj1]:
+                yield obj
+
+        mock_instance.iterator = MagicMock(return_value=mock_async_iter())
+        mock_vt_cls.return_value = mock_instance
+
+        client = VirusTotalClient(api_key="test-key")
+        async with client:
+            results = await client.get_domain_subdomains_enriched(
+                "example.com", limit=75
+            )
+
+        assert results == [obj1.to_dict.return_value]
+        mock_instance.iterator.assert_called_once_with(
+            "/domains/example.com/subdomains",
+            limit=75,
+        )
+
+    @patch("vt_mcp.client.vt.Client")
+    async def test_error_translation(self, mock_vt_cls: MagicMock) -> None:
+        mock_instance = AsyncMock()
+
+        async def mock_iterator_error():
+            if False:
+                yield
+            raise vt.APIError("ForbiddenError", "Access denied")
+
+        mock_instance.iterator = MagicMock(return_value=mock_iterator_error())
+        mock_vt_cls.return_value = mock_instance
+
+        client = VirusTotalClient(api_key="test-key")
+        async with client:
+            with pytest.raises(VirusTotalAPIError) as exc_info:
+                await client.get_domain_subdomains_enriched("example.com")
+
+        assert exc_info.value.code == "ForbiddenError"
 
 
 # ---------------------------------------------------------------------------

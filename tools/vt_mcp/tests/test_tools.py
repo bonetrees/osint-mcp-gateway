@@ -78,8 +78,58 @@ class MockVTClient:
                     "last_analysis_results": {},
                     "reputation": 50,
                     "registrar": "Test Registrar",
+                    "last_https_certificate": {
+                        "thumbprint_sha256": "abc123",
+                        "issuer": {"CN": "R3", "O": "Let's Encrypt"},
+                        "subject": {"CN": "example.com"},
+                        "extensions": {
+                            "subject_alternative_name": ["example.com"],
+                        },
+                        "validity": {
+                            "not_before": "2024-01-01",
+                            "not_after": "2025-01-01",
+                        },
+                        "serial_number": "SERIAL123",
+                        "cert_signature": {
+                            "signature_algorithm": "sha256WithRSAEncryption",
+                        },
+                    },
+                },
+                "relationships": {
+                    "subdomains": {
+                        "data": [
+                            {
+                                "type": "domain",
+                                "id": "www.example.com",
+                                "context_attributes": {
+                                    "timestamp": 1700000000,
+                                },
+                            },
+                        ],
+                    },
                 },
             }
+        )
+        self.get_domain_subdomains_enriched = AsyncMock(
+            return_value=[
+                {
+                    "type": "domain",
+                    "id": "api.example.com",
+                    "attributes": {
+                        "last_analysis_date": 1700000000,
+                        "last_analysis_stats": {
+                            "malicious": 0,
+                            "suspicious": 0,
+                            "undetected": 50,
+                            "harmless": 10,
+                            "timeout": 0,
+                        },
+                        "reputation": 5,
+                        "registrar": "Test Registrar",
+                        "creation_date": 1600000000,
+                    },
+                },
+            ]
         )
         self.get_ip_report = AsyncMock(
             return_value={
@@ -99,7 +149,34 @@ class MockVTClient:
                     "last_analysis_results": {},
                     "reputation": 10,
                 },
+                "relationships": {
+                    "resolutions": {
+                        "data": [
+                            {
+                                "type": "resolution",
+                                "id": "8.8.8.8dns.google",
+                            },
+                        ],
+                    },
+                },
             }
+        )
+        self.get_ip_resolutions_enriched = AsyncMock(
+            return_value=[
+                {
+                    "attributes": {
+                        "host_name": "dns.google",
+                        "date": 1700000000,
+                        "host_name_last_analysis_stats": {
+                            "malicious": 0,
+                            "suspicious": 0,
+                            "undetected": 60,
+                            "harmless": 5,
+                        },
+                        "resolver": "VirusTotal",
+                    },
+                },
+            ]
         )
         self.scan_url = AsyncMock(
             return_value={
@@ -348,6 +425,57 @@ class TestDomainReportTool:
         await call_tool(tool_client, "domain_report", {"domain": "test.org"})
         mock.get_domain_report.assert_called_once_with("test.org")
 
+    async def test_default_includes_subdomains(self, tool_client: tuple) -> None:
+        result = await call_tool(
+            tool_client, "domain_report", {"domain": "example.com"}
+        )
+        subs = result["subdomains"]
+        assert subs["returned_count"] == 1
+        assert subs["bundled_cap_hint"] == 20
+        assert subs["records"][0]["name"] == "www.example.com"
+
+    async def test_last_https_certificate(self, tool_client: tuple) -> None:
+        result = await call_tool(
+            tool_client, "domain_report", {"domain": "example.com"}
+        )
+        cert = result["last_https_certificate"]
+        assert cert is not None
+        assert cert["thumbprint_sha256"] == "abc123"
+        assert cert["issuer_cn"] == "R3"
+        assert cert["subject_cn"] == "example.com"
+
+    async def test_enrich_mode(self, tool_client: tuple) -> None:
+        result = await call_tool(
+            tool_client,
+            "domain_report",
+            {"domain": "example.com", "enrich": True},
+        )
+        _, mock = tool_client
+        mock.get_domain_subdomains_enriched.assert_called_once_with(
+            "example.com", limit=50
+        )
+        subs = result["subdomains"]
+        assert "bundled_cap_hint" not in subs
+        assert subs["records"][0]["name"] == "api.example.com"
+        assert subs["records"][0]["reputation"] == 5
+
+    async def test_enrich_partial_failure(self, tool_client: tuple) -> None:
+        _, mock = tool_client
+        mock.get_domain_subdomains_enriched.side_effect = VirusTotalAPIError(
+            "QuotaExceededError", "Rate limit exceeded"
+        )
+        result = await call_tool(
+            tool_client,
+            "domain_report",
+            {"domain": "example.com", "enrich": True},
+        )
+        assert result["domain"] == "example.com"
+        assert result["reputation"] == 50
+        assert result["subdomains"]["enrich_error"] == "Rate limit exceeded"
+        assert result["subdomains"]["records"] == []
+        # Cert should still be present
+        assert result["last_https_certificate"] is not None
+
 
 # ── vt_ip_report ────────────────────────────────────────────────────
 
@@ -384,6 +512,41 @@ class TestIpReportTool:
         _, mock = tool_client
         await call_tool(tool_client, "ip_report", {"ip": "4.4.4.4"})
         mock.get_ip_report.assert_called_once_with("4.4.4.4")
+
+    async def test_default_includes_resolutions(self, tool_client: tuple) -> None:
+        result = await call_tool(tool_client, "ip_report", {"ip": "8.8.8.8"})
+        resolutions = result["resolutions"]
+        assert resolutions["returned_count"] == 1
+        assert resolutions["bundled_cap_hint"] == 20
+        assert resolutions["records"][0]["hostname"] == "dns.google"
+
+    async def test_enrich_mode(self, tool_client: tuple) -> None:
+        result = await call_tool(
+            tool_client,
+            "ip_report",
+            {"ip": "8.8.8.8", "enrich": True},
+        )
+        _, mock = tool_client
+        mock.get_ip_resolutions_enriched.assert_called_once_with("8.8.8.8", limit=50)
+        resolutions = result["resolutions"]
+        assert "bundled_cap_hint" not in resolutions
+        assert resolutions["records"][0]["hostname"] == "dns.google"
+        assert resolutions["records"][0]["resolver"] == "VirusTotal"
+
+    async def test_enrich_partial_failure(self, tool_client: tuple) -> None:
+        _, mock = tool_client
+        mock.get_ip_resolutions_enriched.side_effect = VirusTotalAPIError(
+            "QuotaExceededError", "Rate limit exceeded"
+        )
+        result = await call_tool(
+            tool_client,
+            "ip_report",
+            {"ip": "8.8.8.8", "enrich": True},
+        )
+        assert result["ip"] == "8.8.8.8"
+        assert result["owner"] == "GOOGLE"
+        assert result["resolutions"]["enrich_error"] == "Rate limit exceeded"
+        assert result["resolutions"]["records"] == []
 
 
 # ── vt_url_scan ─────────────────────────────────────────────────────
