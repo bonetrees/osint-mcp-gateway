@@ -8,7 +8,7 @@ MCP server providing Claude with VirusTotal threat intelligence for file/URL/dom
 - **Phase 2** (Client + Server Core): Complete — merged to main
 - **Phase 3** (Tools + Curators): Complete — merged to main
 - **Phase 4** (Packaging + Deployment): Complete — merged to main
-- **v0.2.0** (Relationship Fields): In progress — resolutions, subdomains, HTTPS certificates
+- **v0.2.0** (Relationship Fields): Complete — resolutions, subdomains, HTTPS certificates
 
 ## Commands
 

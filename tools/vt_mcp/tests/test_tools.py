@@ -172,6 +172,7 @@ class MockVTClient:
                             "suspicious": 0,
                             "undetected": 60,
                             "harmless": 5,
+                            "timeout": 0,
                         },
                         "resolver": "VirusTotal",
                     },
