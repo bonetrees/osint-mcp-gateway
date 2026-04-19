@@ -66,23 +66,20 @@ def _curate_ip_report(
         records = []
         for item in enriched_resolutions:
             res_attrs = item.get("attributes", {})
-            host_stats = res_attrs.get("host_name_last_analysis_stats")
+            host_stats = res_attrs.get("host_name_last_analysis_stats") or {}
             entry: dict = {
                 "hostname": res_attrs.get("host_name"),
                 "resolved_date": format_timestamp(res_attrs.get("date")),
-                "hostname_analysis_stats": (
-                    {
-                        k: host_stats.get(k, 0)
-                        for k in (
-                            "malicious",
-                            "suspicious",
-                            "undetected",
-                            "harmless",
-                        )
-                    }
-                    if host_stats
-                    else None
-                ),
+                "hostname_analysis_stats": {
+                    k: host_stats.get(k, 0)
+                    for k in (
+                        "malicious",
+                        "suspicious",
+                        "undetected",
+                        "harmless",
+                        "timeout",
+                    )
+                },
                 "resolver": res_attrs.get("resolver"),
             }
             records.append(entry)
@@ -148,7 +145,7 @@ async def vt_ip_report(
         ),
     ] = False,
 ) -> dict:
-    """Look up an IP address on VirusTotal and return reputation and network info.
+    """Look up an IP address on VirusTotal and return reputation, network info, and resolutions.
 
     Use this tool when you need to check an IP address's reputation, find
     its owner/ASN, or see if security vendors flag it.

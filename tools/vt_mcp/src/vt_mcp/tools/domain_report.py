@@ -182,7 +182,7 @@ async def vt_domain_report(
         ),
     ] = False,
 ) -> dict:
-    """Look up a domain on VirusTotal and return reputation and DNS info.
+    """Look up a domain on VirusTotal and return reputation, DNS, subdomain, and HTTPS certificate info.
 
     Use this tool when you need to check a domain's reputation, see its
     DNS records, or find out if security vendors flag it.
