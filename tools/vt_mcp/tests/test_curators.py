@@ -8,7 +8,7 @@ from vt_mcp.tools._curation_helpers import (
     extract_top_detections,
     format_timestamp,
 )
-from vt_mcp.tools.domain_report import _curate_domain_report
+from vt_mcp.tools.domain_report import _curate_certificate, _curate_domain_report
 from vt_mcp.tools.file_report import _curate_file_report
 from vt_mcp.tools.ip_report import _curate_ip_report
 from vt_mcp.tools.search import _curate_search_results
@@ -337,6 +337,128 @@ class TestCurateDomainReport:
         assert result["dns_records"] == []
         assert result["popularity_ranks"] == {}
 
+    def test_last_https_certificate_present(self, sample_domain_report: dict) -> None:
+        result = _curate_domain_report(sample_domain_report)
+        cert = result["last_https_certificate"]
+        assert cert is not None
+        assert cert["thumbprint_sha256"] == "aabbccdd1122"
+        assert cert["issuer_cn"] == "R3"
+        assert cert["issuer_o"] == "Let's Encrypt"
+        assert cert["subject_cn"] == "example.com"
+        assert cert["not_before"] == "2024-01-01 00:00:00"
+        assert cert["not_after"] == "2025-01-01 00:00:00"
+        assert cert["serial_number"] == "0123456789ABCDEF"
+        assert cert["signature_algorithm"] == "sha256WithRSAEncryption"
+        assert len(cert["subject_alternative_names"]) == 2
+
+    def test_last_https_certificate_absent(self) -> None:
+        result = _curate_domain_report({"id": "nocert.com", "attributes": {}})
+        assert result["last_https_certificate"] is None
+
+    def test_certificate_san_truncated_to_twenty(self) -> None:
+        cert = {
+            "extensions": {
+                "subject_alternative_name": [f"sub{i}.example.com" for i in range(30)],
+            },
+        }
+        result = _curate_certificate(cert)
+        assert len(result["subject_alternative_names"]) == 20
+
+    def test_default_subdomains_from_bundled(self, sample_domain_report: dict) -> None:
+        result = _curate_domain_report(sample_domain_report)
+        subs = result["subdomains"]
+        assert subs["returned_count"] == 2
+        assert subs["requested_limit"] == 50
+        assert subs["bundled_cap_hint"] == 20
+        assert subs["records"][0]["name"] == "www.example.com"
+        assert subs["records"][0]["observed_date"] is not None
+        assert subs["records"][1]["name"] == "mail.example.com"
+
+    def test_subdomain_context_attributes_absent(self) -> None:
+        raw = {
+            "id": "t.com",
+            "attributes": {},
+            "relationships": {
+                "subdomains": {
+                    "data": [{"type": "domain", "id": "a.t.com"}],
+                },
+            },
+        }
+        result = _curate_domain_report(raw)
+        assert result["subdomains"]["records"][0]["observed_date"] is None
+
+    def test_subdomain_context_attributes_empty(self) -> None:
+        raw = {
+            "id": "t.com",
+            "attributes": {},
+            "relationships": {
+                "subdomains": {
+                    "data": [
+                        {
+                            "type": "domain",
+                            "id": "a.t.com",
+                            "context_attributes": {},
+                        },
+                    ],
+                },
+            },
+        }
+        result = _curate_domain_report(raw)
+        assert result["subdomains"]["records"][0]["observed_date"] is None
+
+    def test_enrich_subdomains(self) -> None:
+        enriched = [
+            {
+                "type": "domain",
+                "id": "api.example.com",
+                "attributes": {
+                    "last_analysis_date": 1700000000,
+                    "last_analysis_stats": {
+                        "malicious": 2,
+                        "suspicious": 0,
+                        "undetected": 50,
+                        "harmless": 10,
+                        "timeout": 0,
+                    },
+                    "reputation": -5,
+                    "registrar": "Test Registrar",
+                    "creation_date": 1600000000,
+                },
+            },
+        ]
+        result = _curate_domain_report(
+            {"id": "example.com", "attributes": {}},
+            enrich=True,
+            enriched_subdomains=enriched,
+            subdomains_limit=50,
+        )
+        subs = result["subdomains"]
+        assert subs["returned_count"] == 1
+        assert "bundled_cap_hint" not in subs
+        rec = subs["records"][0]
+        assert rec["name"] == "api.example.com"
+        assert rec["observed_date"] is None
+        assert rec["last_analysis_stats"]["malicious"] == 2
+        assert rec["reputation"] == -5
+        assert rec["registrar"] == "Test Registrar"
+
+    def test_enrich_subdomains_partial_failure(self) -> None:
+        result = _curate_domain_report(
+            {"id": "example.com", "attributes": {}},
+            enrich=True,
+            enrich_error="Rate limit exceeded",
+            subdomains_limit=50,
+        )
+        subs = result["subdomains"]
+        assert subs["returned_count"] == 0
+        assert subs["records"] == []
+        assert subs["enrich_error"] == "Rate limit exceeded"
+
+    def test_no_relationships_key(self) -> None:
+        result = _curate_domain_report({"id": "bare.com", "attributes": {}})
+        assert result["subdomains"]["returned_count"] == 0
+        assert result["subdomains"]["records"] == []
+
 
 # ── _curate_ip_report ───────────────────────────────────────────────
 
@@ -374,6 +496,82 @@ class TestCurateIpReport:
         assert result["ip"] == "3.3.3.3"
         assert result["owner"] is None
         assert result["tags"] == []
+
+    def test_default_resolutions_from_bundled(self, sample_ip_report: dict) -> None:
+        result = _curate_ip_report(sample_ip_report, resolutions_limit=50)
+        resolutions = result["resolutions"]
+        assert resolutions["returned_count"] == 2
+        assert resolutions["requested_limit"] == 50
+        assert resolutions["bundled_cap_hint"] == 20
+        assert resolutions["records"][0]["hostname"] == "dns.google"
+        assert resolutions["records"][1]["hostname"] == "google-public-dns-a.google.com"
+
+    def test_default_resolutions_hostname_starts_with_digit(self) -> None:
+        raw = {
+            "id": "1.2.3.4",
+            "attributes": {},
+            "relationships": {
+                "resolutions": {
+                    "data": [
+                        {"type": "resolution", "id": "1.2.3.456host.example.com"},
+                    ],
+                },
+            },
+        }
+        result = _curate_ip_report(raw)
+        assert result["resolutions"]["records"][0]["hostname"] == "56host.example.com"
+
+    def test_enrich_resolutions(self) -> None:
+        enriched = [
+            {
+                "attributes": {
+                    "host_name": "dns.google",
+                    "date": 1700000000,
+                    "host_name_last_analysis_stats": {
+                        "malicious": 0,
+                        "suspicious": 0,
+                        "undetected": 60,
+                        "harmless": 5,
+                        "timeout": 0,
+                    },
+                    "resolver": "VirusTotal",
+                },
+            },
+        ]
+        result = _curate_ip_report(
+            {"id": "8.8.8.8", "attributes": {}},
+            enrich=True,
+            enriched_resolutions=enriched,
+            resolutions_limit=50,
+        )
+        resolutions = result["resolutions"]
+        assert resolutions["returned_count"] == 1
+        assert "bundled_cap_hint" not in resolutions
+        rec = resolutions["records"][0]
+        assert rec["hostname"] == "dns.google"
+        assert rec["resolved_date"] is not None
+        assert rec["hostname_analysis_stats"]["malicious"] == 0
+        assert rec["resolver"] == "VirusTotal"
+
+    def test_enrich_partial_failure(self, sample_ip_report: dict) -> None:
+        result = _curate_ip_report(
+            sample_ip_report,
+            enrich=True,
+            enrich_error="Rate limit exceeded",
+            resolutions_limit=50,
+        )
+        resolutions = result["resolutions"]
+        assert resolutions["returned_count"] == 0
+        assert resolutions["records"] == []
+        assert resolutions["enrich_error"] == "Rate limit exceeded"
+        # Main data should still be intact
+        assert result["ip"] == "8.8.8.8"
+        assert result["owner"] == "GOOGLE"
+
+    def test_no_relationships_key(self) -> None:
+        result = _curate_ip_report({"id": "5.5.5.5", "attributes": {}})
+        assert result["resolutions"]["returned_count"] == 0
+        assert result["resolutions"]["records"] == []
 
 
 # ── _curate_scan_result ─────────────────────────────────────────────

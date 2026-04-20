@@ -221,6 +221,41 @@ def sample_domain_report() -> dict:
             "popularity_ranks": {
                 "Alexa": {"rank": 12345, "timestamp": 1700000000},
             },
+            "last_https_certificate": {
+                "thumbprint_sha256": "aabbccdd1122",
+                "issuer": {"CN": "R3", "O": "Let's Encrypt"},
+                "subject": {"CN": "example.com"},
+                "extensions": {
+                    "subject_alternative_name": [
+                        "example.com",
+                        "www.example.com",
+                    ],
+                },
+                "validity": {
+                    "not_before": "2024-01-01 00:00:00",
+                    "not_after": "2025-01-01 00:00:00",
+                },
+                "serial_number": "0123456789ABCDEF",
+                "cert_signature": {
+                    "signature_algorithm": "sha256WithRSAEncryption",
+                },
+            },
+        },
+        "relationships": {
+            "subdomains": {
+                "data": [
+                    {
+                        "type": "domain",
+                        "id": "www.example.com",
+                        "context_attributes": {"timestamp": 1700000000},
+                    },
+                    {
+                        "type": "domain",
+                        "id": "mail.example.com",
+                        "context_attributes": {"timestamp": 1690000000},
+                    },
+                ],
+            },
         },
     }
 
@@ -260,6 +295,20 @@ def sample_ip_report() -> dict:
             "reputation": 10,
             "whois": "NetRange: 8.8.8.0 - 8.8.8.255\nOrgName: Google LLC",
             "tags": [],
+        },
+        "relationships": {
+            "resolutions": {
+                "data": [
+                    {
+                        "type": "resolution",
+                        "id": "8.8.8.8dns.google",
+                    },
+                    {
+                        "type": "resolution",
+                        "id": "8.8.8.8google-public-dns-a.google.com",
+                    },
+                ],
+            },
         },
     }
 

@@ -13,6 +13,7 @@ from vt_mcp.validation_types import (
     URLStr,
     SearchQueryStr,
     SearchLimit,
+    RelationshipLimit,
 )
 
 
@@ -315,3 +316,38 @@ class TestSearchLimit:
     def test_over_max_clamped(self) -> None:
         result = self.adapter.validate_python(500)
         assert result == 300
+
+
+# ---------------------------------------------------------------------------
+# RelationshipLimit
+# ---------------------------------------------------------------------------
+
+
+class TestRelationshipLimit:
+    """Tests for RelationshipLimit validation type."""
+
+    adapter = TypeAdapter(RelationshipLimit)
+
+    def test_in_range_passthrough(self) -> None:
+        result = self.adapter.validate_python(50)
+        assert result == 50
+
+    def test_boundary_min(self) -> None:
+        result = self.adapter.validate_python(1)
+        assert result == 1
+
+    def test_boundary_max(self) -> None:
+        result = self.adapter.validate_python(200)
+        assert result == 200
+
+    def test_zero_clamped_to_min(self) -> None:
+        result = self.adapter.validate_python(0)
+        assert result == 1
+
+    def test_negative_clamped_to_min(self) -> None:
+        result = self.adapter.validate_python(-5)
+        assert result == 1
+
+    def test_over_max_clamped(self) -> None:
+        result = self.adapter.validate_python(500)
+        assert result == 200

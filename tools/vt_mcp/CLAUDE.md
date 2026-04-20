@@ -8,6 +8,7 @@ MCP server providing Claude with VirusTotal threat intelligence for file/URL/dom
 - **Phase 2** (Client + Server Core): Complete — merged to main
 - **Phase 3** (Tools + Curators): Complete — merged to main
 - **Phase 4** (Packaging + Deployment): Complete — merged to main
+- **v0.2.0** (Relationship Fields): Complete — resolutions, subdomains, HTTPS certificates
 
 ## Commands
 
@@ -28,15 +29,15 @@ src/vt_mcp/
 ├── __main__.py          # CLI entrypoint: argparse, transport selection
 ├── server.py            # FastMCP instance, lifespan, get_client(), configure()
 ├── client.py            # VirusTotalClient — async wrapper around vt.Client (vt-py SDK)
-├── validation_types.py  # Pydantic Annotated types: FileHashStr, DomainStr, IPv4Str, URLStr, SearchQueryStr, SearchLimit
+├── validation_types.py  # Pydantic Annotated types: FileHashStr, DomainStr, IPv4Str, URLStr, SearchQueryStr, SearchLimit, RelationshipLimit
 ├── logging_config.py    # Python stdlib logging setup, VT_MCP_LOG_LEVEL env var
 └── tools/               # One module per tool, each a @mcp.tool() decorated function
     ├── __init__.py      # Imports all tools (triggers registration on shared mcp instance)
     ├── _curation_helpers.py  # Shared: extract_detection_stats, extract_top_detections, format_timestamp
     ├── file_report.py   # file_report (MCP name): hash → detection summary + metadata
     ├── url_report.py    # url_report (MCP name): URL → detection summary + categories
-    ├── domain_report.py # domain_report (MCP name): domain → reputation + DNS + registrar
-    ├── ip_report.py     # ip_report (MCP name): IP → reputation + ASN + owner
+    ├── domain_report.py # domain_report (MCP name): domain → reputation + DNS + registrar + subdomains + cert
+    ├── ip_report.py     # ip_report (MCP name): IP → reputation + ASN + owner + resolutions
     ├── url_scan.py      # url_scan (MCP name): submit URL for scanning (write operation)
     └── search.py        # search (MCP name): VT Intelligence queries (premium feature)
 ```
@@ -59,6 +60,7 @@ src/vt_mcp/
 - **Non-blocking scan**: `vt_url_scan` does NOT set `wait_for_completion=True`. Returns analysis ID immediately. Caller checks `vt_url_report` later for results.
 - **Tool naming**: All tools use explicit `name=` in `@mcp.tool()` to set short MCP-facing names (e.g., `file_report`, `url_scan`). Python function names retain the `vt_` prefix for internal clarity. When mounted behind the gateway with `prefix="vt"`, MCP names become `vt_file_report`, `vt_url_scan`, etc.
 - **Tool annotations**: All tools are `readOnlyHint=True` except `url_scan` (`readOnlyHint=False`). All tools are `openWorldHint=True`.
+- **Relationship fields (v0.2.0)**: `ip_report` and `domain_report` include bundled relationship descriptors by default (resolutions, subdomains) via `?relationships=` URL parameter — single API call. `enrich=True` opts into a second API call against the dedicated relationship endpoint for full records. `last_https_certificate` is a plain attribute on domains, not a relationship. Partial failure on enrich call returns main data with `enrich_error` marker. `RelationshipLimit` type clamps to [1, 200] with DEBUG log.
 - **Circular import safety**: `server.py` creates `mcp` and imports `client.py`. Tool modules import from `server.py`. `__main__.py` imports `server` first, then `tools`. The lifespan references `VirusTotalClient` but isn't called at import time.
 
 ## Adding a Tool
@@ -99,7 +101,7 @@ Four layers — all must pass before a phase is complete:
 ## Dependencies
 
 - `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, ToolError, serialization)
-- `vt-py` (>=0.18.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
+- `vt-py` (>=0.22.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
 - `python-dotenv` (>=1.0.0, <2.0.0) — `.env` file loading (`load_dotenv(override=True)` in `__main__.py`)
 
 ## Known Considerations
