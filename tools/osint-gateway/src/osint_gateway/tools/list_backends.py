@@ -1,4 +1,4 @@
-"""List all available OSINT backend services and their tools.
+"""List all available OSINT backend services and their health.
 
 Introspection tool — gives Claude orientation at the start of an
 investigation by showing what capabilities are available.
@@ -7,7 +7,7 @@ investigation by showing what capabilities are available.
 from fastmcp import Context
 
 from .. import __version__
-from ..backends import BACKENDS
+from ..backends import BACKENDS, LOCAL_TOOL_COUNT
 from ..gateway import gateway, get_health_monitor
 
 
@@ -17,36 +17,35 @@ from ..gateway import gateway, get_health_monitor
     tags={"gateway", "introspection"},
 )
 async def list_backends(ctx: Context) -> dict:
-    """List all available OSINT backend services and their tools.
+    """List all available OSINT backend services and their health.
 
     Returns a structured overview of each backend: what it does, whether it's
-    currently healthy, and what tools it exposes. Use this at the start of an
-    investigation to understand what capabilities are available.
+    currently reachable, and how many tools it provides. Use this at the start
+    of an investigation to understand what capabilities are available, then
+    use search_tools to discover specific tools by intent.
 
-    The gateway aggregates tools from multiple OSINT services. Tool names are
-    prefixed with their backend domain (e.g., shodan_host_lookup, dns_query,
-    vt_file_report).
+    The gateway aggregates tools from multiple OSINT services. Tools are
+    namespaced by backend (e.g., shodan_host_lookup, dns_query, vt_file_report)
+    and discovered via the search_tools / call_tool flow rather than enumerated
+    here — this keeps the catalog scalable as backends grow.
+
+    The status field is the canonical reachability signal. tool_count reflects
+    what each backend offers when healthy, not what's reachable right now;
+    total_tools is the same.
     """
     monitor = get_health_monitor(ctx)
     health_state = monitor.state
 
-    # Query live tools — down backends won't appear
-    all_tools = await gateway.get_tools()
-    tool_names = list(all_tools.keys())
-
-    # Build per-backend details
     backends = {}
-    total_tools = 0
     for key, config in BACKENDS.items():
-        prefix = f"{key}_"
-        backend_tools = sorted(t for t in tool_names if t.startswith(prefix))
-        total_tools += len(backend_tools)
         backends[key] = {
             "display_name": config["display_name"],
             "description": config["description"],
             "status": health_state.get(key, {}).get("status", "unknown"),
-            "tools": backend_tools,
+            "tool_count": config["tool_count"],
         }
+
+    total_tools = sum(b["tool_count"] for b in BACKENDS.values()) + LOCAL_TOOL_COUNT
 
     return {
         "gateway_version": __version__,
