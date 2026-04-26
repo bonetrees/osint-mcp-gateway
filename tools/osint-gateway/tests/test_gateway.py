@@ -81,6 +81,14 @@ async def _run_with_monitor(handler):
         finally:
             # _lifespan_manager cleanup is outside its try/finally,
             # so task cancellation skips it — reset manually.
+            #
+            # NOTE: these are FastMCP private attributes. The Phase A.0
+            # spike (`/Users/sim/repos/test_spike/test_phase_a0.py`)
+            # confirmed they still exist on FastMCP 3.x, but the cleaner
+            # reset targets it surfaced are `gateway._lifespan_manager`
+            # and `gateway._lifespan_lock` — migrate to those if/when a
+            # public reset hook lands or a future FastMCP version
+            # changes these names.
             gateway._lifespan_result_set = False
             gateway._lifespan_result = None
 

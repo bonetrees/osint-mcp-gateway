@@ -42,10 +42,18 @@ def _curate_rir(raw: dict) -> dict:
     tags={"ripestat", "registration"},
 )
 async def rir(ctx: Context, resource: ResourceStr) -> dict:
-    """Identify which Regional Internet Registry manages a resource.
+    """RIR allocation for a resource (IP, prefix, or ASN).
 
-    Quick lookup to determine the responsible RIR (RIPE NCC, ARIN,
-    APNIC, LACNIC, or AFRINIC) for an IP, prefix, or ASN.
+    Quick lookup to determine the RIR allocation: which Regional
+    Internet Registry (RIPE NCC, ARIN, APNIC, LACNIC, or AFRINIC) is
+    responsible for a resource. Returns the RIR name plus the time
+    range of the allocation.
+
+    Common phrasings this answers:
+    - "RIR allocation for a prefix / IP / ASN"
+    - "which RIR manages this resource"
+    - "which Regional Internet Registry allocated this prefix"
+    - "ARIN / RIPE / APNIC / LACNIC / AFRINIC for an IP"
 
     Examples:
         - resource: "8.8.8.8" — Google DNS (ARIN)
