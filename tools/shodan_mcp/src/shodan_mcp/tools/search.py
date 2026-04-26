@@ -71,26 +71,32 @@ async def shodan_search(
         Field(description="Maximum number of results (default: 10, max: 100)"),
     ] = LIMIT_DEFAULT,
 ) -> dict:
-    """Search Shodan's database using flexible query filters to find devices and services.
+    """Search Shodan's database using filters and keywords to find Internet-connected devices and services.
 
-    This tool enables discovery of Internet-connected devices using Shodan's
-    powerful search syntax:
-    - Service detection: 'apache', 'nginx', 'ssh', 'ftp'
-    - Port scanning: 'port:22', 'port:80', 'port:443'
-    - Geographic filtering: 'country:US', 'city:London'
+    Use this to discover hosts matching a query — find exposed services,
+    devices, IoT systems, or vulnerable hosts across the Internet.
+
+    Shodan's search syntax includes:
+    - Service / product detection: 'apache', 'nginx', 'ssh', 'ftp', 'rdp'
+    - Port filtering: 'port:22', 'port:80', 'port:443', 'port:3389'
+    - Geographic filters: 'country:US', 'city:London', 'org:"Example Corp"'
     - Technology stack: 'ssl:true', 'product:nginx', 'version:1.18'
     - Vulnerability hunting: 'vuln:CVE-2014-0160', 'vuln:ms17-010'
-    - IoT device discovery: 'webcam', 'printer', 'router', 'scada'
+    - IoT discovery: 'webcam', 'printer', 'router', 'scada', 'elasticsearch'
     - Network ranges: 'net:192.168.1.0/24'
 
     Example queries:
-    - 'apache port:80 country:US' — US Apache servers
-    - 'port:22 "SSH-2.0-OpenSSH" country:RU' — Russian OpenSSH servers
-    - 'vuln:CVE-2017-0144' — EternalBlue vulnerable systems
+    - 'apache port:80 country:US' — US Apache web servers
+    - 'port:22 "SSH-2.0-OpenSSH" country:DE' — German OpenSSH hosts
+    - 'vuln:CVE-2017-0144' — EternalBlue-vulnerable systems
+    - 'product:elasticsearch port:9200' — exposed Elasticsearch instances
 
-    Best for: Large-scale reconnaissance, vulnerability research, IoT discovery.
-    Tip: Start broad, then narrow with filters. Check result counts before
-    running full searches to estimate API credit cost.
+    Best for: large-scale reconnaissance, finding exposed devices, locating
+    hosts running a given service or product, vulnerability research,
+    IoT and ICS/SCADA discovery.
+
+    Tip: start broad, then narrow with filters. Use shodan_count first to
+    estimate result scale and API credit cost.
 
     Args:
         ctx: FastMCP request context (injected automatically).
@@ -98,7 +104,7 @@ async def shodan_search(
         limit: Maximum number of results (default: 10, max: 100).
 
     Returns:
-        Curated dict with search results.
+        Curated dict with search results (hosts, ports, services, locations).
     """
     client = get_client(ctx)
 
