@@ -67,8 +67,12 @@ async def dns_query(  # pylint: disable=too-many-arguments,too-many-positional-a
     """Look up a single DNS record type for one domain.
 
     Supports A, AAAA, MX, TXT, NS, SOA, CNAME, CAA, SRV, and PTR record
-    types. Use this to query a specific DNS record type for a domain (or
-    a PTR record for an IP). Returns the matching records, count,
+    types. Use this to query a specific DNS record type for a domain.
+    For PTR lookups by IP (the common case), use ``dns_reverse_lookup``
+    — it handles the IP-to-reverse-name conversion. To use PTR via this
+    tool you must provide the reverse-DNS name explicitly
+    (e.g. ``8.8.8.8.in-addr.arpa`` or the matching ``ip6.arpa`` form);
+    raw IPs are not converted. Returns the matching records, count,
     resolver used, and timing information.
 
     Common phrasings this answers:

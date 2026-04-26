@@ -18,14 +18,26 @@ Usage:
     poetry run pytest tests/test_bm25_corpus.py
 """
 
+import asyncio
 import os
 import pathlib
 from typing import Any
 
+import httpx
 import pytest
 import pytest_asyncio
 import yaml
 from fastmcp import Client
+
+# Connectivity errors that legitimately mean the gateway isn't reachable.
+# Anything else (parse errors, unexpected response shapes, server-side
+# bugs) should fail the test run, not skip silently.
+_CONNECTIVITY_ERRORS: tuple[type[BaseException], ...] = (
+    ConnectionError,
+    OSError,
+    asyncio.TimeoutError,
+    httpx.HTTPError,
+)
 
 CORPUS_PATH = pathlib.Path(__file__).parent / "data" / "bm25_query_corpus.yaml"
 GATEWAY_URL = os.getenv("OSINT_GATEWAY_URL", "http://localhost:9000/mcp")
@@ -115,7 +127,7 @@ async def corpus_records() -> list[dict[str, Any]]:
         async with Client(GATEWAY_URL) as client:
             await client.list_tools()
             return await _run_corpus(client)
-    except Exception as exc:  # pylint: disable=broad-except
+    except _CONNECTIVITY_ERRORS as exc:
         pytest.skip(
             f"Live gateway not reachable at {GATEWAY_URL} ({exc!r}). "
             "Start it with `docker compose up osint-gateway` and rerun."
@@ -130,7 +142,10 @@ class TestBM25Corpus:
         queries = _load_corpus()
         assert 30 <= len(queries) <= 50, f"Corpus has {len(queries)} queries"
 
-    async def test_top3_hit_rate_meets_target(self, corpus_records) -> None:  # pylint: disable=redefined-outer-name
+    async def test_top3_hit_rate_meets_target(
+        self,
+        corpus_records,  # pylint: disable=redefined-outer-name
+    ) -> None:
         """Expected tool appears in top-3 search results for >= 90% of queries."""
         _print_report(corpus_records)
         total, _, top3 = _summarize(corpus_records)
@@ -139,7 +154,10 @@ class TestBM25Corpus:
             f"below target {TOP3_TARGET * 100:.0f}%"
         )
 
-    async def test_top1_hit_rate_meets_target(self, corpus_records) -> None:  # pylint: disable=redefined-outer-name
+    async def test_top1_hit_rate_meets_target(
+        self,
+        corpus_records,  # pylint: disable=redefined-outer-name
+    ) -> None:
         """Expected tool ranks #1 for >= 70% of queries."""
         total, top1, _ = _summarize(corpus_records)
         assert top1 / total >= TOP1_TARGET, (
