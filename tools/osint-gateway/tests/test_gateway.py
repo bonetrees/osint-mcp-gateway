@@ -11,6 +11,7 @@ from unittest.mock import patch
 import httpx
 import pytest_asyncio
 from fastmcp import Client, FastMCP
+from fastmcp.server.transforms.search import BM25SearchTransform
 
 import osint_gateway.gateway as _gateway_mod
 import osint_gateway.tools  # noqa: F401  # side-effect: registers local tools
@@ -89,8 +90,32 @@ async def _run_with_monitor(handler):
 
 @pytest_asyncio.fixture()
 async def composition_client():
-    """Fresh test gateway with 3 mock backends mounted."""
-    test_gw = FastMCP("Test Gateway")
+    """Fresh test gateway with BM25 transform, mock backends, and stub local tools.
+
+    Mirrors the production gateway's setup: BM25SearchTransform with the same
+    pinned-tool list, plus stubs for list_backends and gateway_status so
+    always_visible has something to pin. Mock backends are mounted directly
+    (not via create_proxy) so their tools are reachable in tests without a
+    network handshake.
+    """
+    test_gw = FastMCP(
+        "Test Gateway",
+        transforms=[
+            BM25SearchTransform(
+                max_results=8,
+                always_visible=["list_backends", "gateway_status"],
+            ),
+        ],
+    )
+
+    @test_gw.tool(name="list_backends")
+    async def _stub_list_backends() -> dict:
+        return {"stub": "list_backends"}
+
+    @test_gw.tool(name="gateway_status")
+    async def _stub_gateway_status() -> dict:
+        return {"stub": "gateway_status"}
+
     test_gw.mount(create_mock_backend("Shodan", "host_lookup"), namespace="shodan")
     test_gw.mount(create_mock_backend("DNS OSINT", "query"), namespace="dns")
     test_gw.mount(create_mock_backend("VirusTotal", "file_report"), namespace="vt")
@@ -109,25 +134,40 @@ async def gateway_client():
 
 
 class TestComposition:
-    """Verify tool namespacing and routing with mock backends."""
+    """Verify tool namespacing and call routing under the BM25 transform.
+
+    With BM25 active, namespaced backend tools are hidden from list_tools()
+    and discovered via search_tools instead. Calls are routed through the
+    call_tool proxy.
+    """
 
     async def test_list_tools_returns_namespaced_names(
         self, composition_client
     ) -> None:
-        tools = await composition_client.list_tools()
-        names = {t.name for t in tools}
+        # Tools are hidden from list_tools(), so search for them instead.
+        result = await composition_client.call_tool(
+            "search_tools", {"query": "host lookup query file report"}
+        )
+        results = json.loads(result.content[0].text)
+        names = {r["name"] for r in results}
         assert "shodan_host_lookup" in names
         assert "dns_query" in names
         assert "vt_file_report" in names
 
     async def test_tool_count_matches_backends(self, composition_client) -> None:
+        # Under BM25, list_tools() returns the synthetic pair plus pinned
+        # local tools — never the namespaced backend tools.
         tools = await composition_client.list_tools()
-        assert len(tools) == 3
+        names = {t.name for t in tools}
+        assert names == {"search_tools", "call_tool", "list_backends", "gateway_status"}
 
     async def test_call_tool_routes_to_correct_backend(
         self, composition_client
     ) -> None:
-        result = await composition_client.call_tool("shodan_host_lookup", {})
+        result = await composition_client.call_tool(
+            "call_tool",
+            {"name": "shodan_host_lookup", "arguments": {}},
+        )
         data = json.loads(result.content[0].text)
         assert data["source"] == "Shodan"
 
@@ -137,9 +177,58 @@ class TestComposition:
             ("dns_query", "DNS OSINT"),
             ("vt_file_report", "VirusTotal"),
         ]:
-            result = await composition_client.call_tool(tool_name, {})
+            result = await composition_client.call_tool(
+                "call_tool",
+                {"name": tool_name, "arguments": {}},
+            )
             data = json.loads(result.content[0].text)
             assert data["source"] == expected_source
+
+
+# ── Category A: Tool Search (BM25) Tests ─────────────────────────────
+
+
+class TestToolSearch:
+    """Verify BM25SearchTransform behavior with mounted backends."""
+
+    async def test_list_tools_returns_synthetic_plus_pinned(
+        self, composition_client
+    ) -> None:
+        tools = await composition_client.list_tools()
+        names = {t.name for t in tools}
+        assert names == {
+            "search_tools",
+            "call_tool",
+            "list_backends",
+            "gateway_status",
+        }
+
+    async def test_search_finds_proxied_tools(self, composition_client) -> None:
+        result = await composition_client.call_tool(
+            "search_tools", {"query": "host lookup"}
+        )
+        results = json.loads(result.content[0].text)
+        names = {r["name"] for r in results}
+        assert "shodan_host_lookup" in names
+
+    async def test_call_tool_routes_through_proxy(self, composition_client) -> None:
+        result = await composition_client.call_tool(
+            "call_tool",
+            {"name": "shodan_host_lookup", "arguments": {}},
+        )
+        data = json.loads(result.content[0].text)
+        assert data["source"] == "Shodan"
+
+    async def test_direct_call_to_hidden_tool_works(self, composition_client) -> None:
+        """Tools hidden from list_tools() are still callable directly.
+
+        Per FastMCP docs, the transform controls discovery, not access.
+        Validates Path B — a client which already knows a tool name can
+        invoke it without going through the call_tool proxy.
+        """
+        result = await composition_client.call_tool("shodan_host_lookup", {})
+        data = json.loads(result.content[0].text)
+        assert data["source"] == "Shodan"
 
 
 # ── Category B: Gateway Status Tests ────────────────────────────────
@@ -232,11 +321,31 @@ class TestGetToolsUnreachable:
     """Verify behavior when proxy backends are unreachable."""
 
     async def test_unreachable_backends_silently_excluded(self, gateway_client) -> None:
+        """Unreachable proxies contribute no tools to list_tools() or search.
+
+        Under BM25, list_tools() returns only synthetic + pinned tools by
+        design — so its emptiness of namespaced names is invariant. The
+        meaningful assertion now is that search_tools also surfaces no
+        proxied tools when the upstream backends can't be reached: the
+        BM25 catalog has nothing from those proxies to index.
+        """
         tools = await gateway_client.list_tools()
         names = {t.name for t in tools}
-        # Mock transport raises ConnectError for non-health URLs — proxy tools excluded
         for prefix in ("shodan_", "dns_", "vt_", "whois_", "ripestat_", "otx_"):
             assert not any(n.startswith(prefix) for n in names)
+
+        # Parallel assertion: search returns nothing from the unreachable
+        # proxies. BM25 serializes the result list via structured_content;
+        # an empty match list yields content=[] with structured_content
+        # carrying the empty list.
+        search_result = await gateway_client.call_tool(
+            "search_tools",
+            {"query": "host lookup query file report whois prefix asn pulse"},
+        )
+        search_hits = search_result.structured_content["result"]
+        search_names = {hit["name"] for hit in search_hits}
+        for prefix in ("shodan_", "dns_", "vt_", "whois_", "ripestat_", "otx_"):
+            assert not any(n.startswith(prefix) for n in search_names)
 
     async def test_local_tools_always_present(self, gateway_client) -> None:
         tools = await gateway_client.list_tools()

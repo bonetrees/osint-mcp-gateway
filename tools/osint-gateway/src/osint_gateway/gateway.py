@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
 from fastmcp.server import create_proxy
+from fastmcp.server.transforms.search import BM25SearchTransform
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -34,7 +35,16 @@ async def gateway_lifespan(
         await monitor.stop()
 
 
-gateway = FastMCP("OSINT Gateway", lifespan=gateway_lifespan)
+gateway = FastMCP(
+    "OSINT Gateway",
+    lifespan=gateway_lifespan,
+    transforms=[
+        BM25SearchTransform(
+            max_results=8,
+            always_visible=["list_backends", "gateway_status"],
+        ),
+    ],
+)
 
 
 @gateway.custom_route("/health", methods=["GET"])
