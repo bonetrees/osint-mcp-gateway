@@ -1,6 +1,6 @@
 [project]
 name = "osint-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP gateway aggregating OSINT backend servers"
 authors = [{name = "bonetrees"}]
 license = {text = "MIT"}

@@ -102,7 +102,7 @@ queries:
   # ── OTX (6) ──────────────────────────────────────────────────────
   - query: "AlienVault threat reports about an IP"
     expected_tool: otx_indicator_full
-  - query: "OTX pulses mentioning a domain"
+  - query: "intel reports mentioning a domain"
     expected_tool: otx_indicator_full
   - query: "search OTX pulses by keyword"
     expected_tool: otx_search_pulses
