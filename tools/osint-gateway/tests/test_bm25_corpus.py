@@ -21,6 +21,7 @@ Usage:
 import asyncio
 import os
 import pathlib
+import socket
 from typing import Any
 
 import httpx
@@ -31,13 +32,16 @@ from fastmcp import Client
 
 # Connectivity errors that legitimately mean the gateway isn't reachable.
 # Anything else (parse errors, unexpected response shapes, 4xx/5xx
-# responses from a reachable-but-misbehaving gateway, server-side bugs)
-# should fail the test run, not skip silently. httpx.HTTPError is
-# avoided here because it's the parent of HTTPStatusError, which IS a
-# regression we want to surface.
+# responses from a reachable-but-misbehaving gateway, missing corpus
+# file, server-side bugs) should fail the test run, not skip silently.
+#   - httpx.HTTPError is avoided because it's the parent of
+#     HTTPStatusError (4xx/5xx), which IS a regression to surface.
+#   - OSError is avoided because it's the parent of FileNotFoundError
+#     and PermissionError — local-FS issues should fail loudly, not
+#     skip with a "gateway not reachable" message.
 _CONNECTIVITY_ERRORS: tuple[type[BaseException], ...] = (
-    ConnectionError,
-    OSError,
+    ConnectionError,  # built-in: ConnectionRefusedError, ConnectionResetError, etc.
+    socket.gaierror,  # DNS resolution failure
     asyncio.TimeoutError,
     httpx.ConnectError,
     httpx.TimeoutException,
