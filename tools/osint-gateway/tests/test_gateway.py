@@ -141,15 +141,13 @@ class TestComposition:
     call_tool proxy.
     """
 
-    async def test_list_tools_returns_namespaced_names(
-        self, composition_client
-    ) -> None:
+    async def test_search_returns_namespaced_names(self, composition_client) -> None:
         # Tools are hidden from list_tools(), so search for them instead.
         result = await composition_client.call_tool(
             "search_tools", {"query": "host lookup query file report"}
         )
-        # Use structured_content — content[0] is empty when there are no hits,
-        # which would raise IndexError.
+        # Use structured_content — result.content is an empty list when there
+        # are no hits, so content[0] would raise IndexError.
         results = result.structured_content.get("result", [])
         names = {r["name"] for r in results}
         assert "shodan_host_lookup" in names
@@ -209,8 +207,8 @@ class TestToolSearch:
         result = await composition_client.call_tool(
             "search_tools", {"query": "host lookup"}
         )
-        # Use structured_content — content[0] is empty when there are no hits,
-        # which would raise IndexError.
+        # Use structured_content — result.content is an empty list when there
+        # are no hits, so content[0] would raise IndexError.
         results = result.structured_content.get("result", [])
         names = {r["name"] for r in results}
         assert "shodan_host_lookup" in names
@@ -321,8 +319,14 @@ class TestListBackends:
 # ── Category B: Unreachable Backend Tests ────────────────────────────
 
 
-class TestGetToolsUnreachable:
-    """Verify behavior when proxy backends are unreachable."""
+class TestUnreachableProxyBehavior:
+    """Verify gateway behavior when proxy backends are unreachable.
+
+    Under BM25 there's no longer a get_tools() introspection path to
+    test — the relevant assertions are that BM25 search and
+    list_backends still behave correctly when upstream proxies can't
+    be reached.
+    """
 
     async def test_unreachable_backends_silently_excluded(self, gateway_client) -> None:
         """Unreachable proxies contribute no tools to list_tools() or search.
@@ -360,13 +364,14 @@ class TestGetToolsUnreachable:
     async def test_list_backends_with_unreachable_shows_correct_status(
         self, gateway_client
     ) -> None:
-        """Unreachable backends show status=down but tool_count from config.
+        """tool_count comes from config regardless of MCP-handshake reachability.
 
         Post-redesign: tool_count reflects what backends offer when healthy,
         not what's reachable right now. status is the canonical reachability
-        signal. The mock health handler returns 200 in this fixture, so all
-        backends report status=up despite the proxy MCP handshake being
-        unreachable.
+        signal — and it tracks the health monitor, not the MCP handshake.
+        The mock health handler returns 200 in this fixture, so all backends
+        report status=up even though the proxy MCP handshake is unreachable.
+        Test under a different fixture (e.g. _error_handler) to see status=down.
         """
         result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
