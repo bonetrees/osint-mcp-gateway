@@ -61,8 +61,8 @@ async def dns_reverse_lookup(
     """Reverse DNS lookup for a single IP — query the PTR record to map IP to hostname.
 
     Use this tool to discover what hostname or domain a given IP address
-    resolves back to. Issues a single PTR record (PTR records) query for
-    one IP and returns the matching hostnames.
+    resolves back to. Issues a single PTR record query for one IP and
+    returns the matching hostnames.
 
     Common phrasings this answers:
     - "PTR record for an IP" / "PTR record for 8.8.8.8"

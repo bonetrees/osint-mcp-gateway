@@ -148,7 +148,9 @@ class TestComposition:
         result = await composition_client.call_tool(
             "search_tools", {"query": "host lookup query file report"}
         )
-        results = json.loads(result.content[0].text)
+        # Use structured_content — content[0] is empty when there are no hits,
+        # which would raise IndexError.
+        results = result.structured_content.get("result", [])
         names = {r["name"] for r in results}
         assert "shodan_host_lookup" in names
         assert "dns_query" in names
@@ -207,7 +209,9 @@ class TestToolSearch:
         result = await composition_client.call_tool(
             "search_tools", {"query": "host lookup"}
         )
-        results = json.loads(result.content[0].text)
+        # Use structured_content — content[0] is empty when there are no hits,
+        # which would raise IndexError.
+        results = result.structured_content.get("result", [])
         names = {r["name"] for r in results}
         assert "shodan_host_lookup" in names
 
