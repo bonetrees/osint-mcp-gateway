@@ -30,13 +30,17 @@ import yaml
 from fastmcp import Client
 
 # Connectivity errors that legitimately mean the gateway isn't reachable.
-# Anything else (parse errors, unexpected response shapes, server-side
-# bugs) should fail the test run, not skip silently.
+# Anything else (parse errors, unexpected response shapes, 4xx/5xx
+# responses from a reachable-but-misbehaving gateway, server-side bugs)
+# should fail the test run, not skip silently. httpx.HTTPError is
+# avoided here because it's the parent of HTTPStatusError, which IS a
+# regression we want to surface.
 _CONNECTIVITY_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError,
     OSError,
     asyncio.TimeoutError,
-    httpx.HTTPError,
+    httpx.ConnectError,
+    httpx.TimeoutException,
 )
 
 CORPUS_PATH = pathlib.Path(__file__).parent / "data" / "bm25_query_corpus.yaml"
