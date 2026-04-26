@@ -82,11 +82,17 @@ def _curate_routing_status(raw: dict) -> dict:
     tags={"ripestat", "bgp"},
 )
 async def routing_status(ctx: Context, resource: ResourceStr) -> dict:
-    """Check the BGP routing state of an ASN or prefix.
+    """Current BGP routing status of an ASN or prefix — is it announced, by whom, how visible?
 
-    Shows first/last seen times, RIS peer visibility, announced address
-    space, and neighbour count. Use for verifying if a resource is
-    currently announced and reachable.
+    Shows first/last seen times, RIS peer visibility, announced
+    address space, and neighbour count. Use for verifying if a resource
+    is currently announced in BGP and reachable.
+
+    Common phrasings this answers:
+    - "current routing status of a prefix"
+    - "is this prefix or ASN currently announced in BGP"
+    - "BGP routing state / status"
+    - "is this AS currently routed"
 
     Examples:
         - resource: "AS3333" — RIPE NCC's ASN

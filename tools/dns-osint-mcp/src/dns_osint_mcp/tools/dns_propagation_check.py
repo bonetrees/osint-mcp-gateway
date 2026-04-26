@@ -115,16 +115,24 @@ async def dns_propagation_check(  # pylint: disable=too-many-locals
         Field(description="Per-resolver query timeout in seconds.", gt=0),
     ] = 10.0,
 ) -> dict:
-    """Check DNS propagation across multiple public resolvers.
+    """Check DNS propagation worldwide across multiple public resolvers.
 
     Queries the same domain and record type against several well-known
-    public DNS resolvers concurrently and reports whether all resolvers
-    return consistent results.
+    public DNS resolvers (Google, Cloudflare, Quad9, OpenDNS, Level3,
+    Verisign by default) concurrently and reports whether they all return
+    consistent results.
+
+    Common phrasings this answers:
+    - "is DNS propagation complete worldwide" / "globally"
+    - "has my DNS change propagated yet"
+    - "do different resolvers see the same record"
+    - "detect split-horizon DNS or geo-based DNS responses"
+    - "consistency check across public resolvers"
 
     Examples:
-        - Verify a DNS change has propagated globally
-        - Detect split-horizon DNS or geo-based responses
-        - Check if all major resolvers see the same MX records
+        - verify a DNS change has propagated globally after an update
+        - detect split-horizon or geo-aware DNS responses
+        - check if all major resolvers see the same MX records
     """
     client = get_client(ctx)
     if resolvers is None:

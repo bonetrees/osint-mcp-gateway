@@ -1,0 +1,126 @@
+# BM25 retrieval corpus for OSINT Gateway tool descriptions.
+#
+# Each entry maps an investigative query to the tool that should rank
+# in the top results when running BM25SearchTransform's search_tools
+# against the gateway's catalog. Used during Phase C of the v0.2.0
+# rollout to baseline current descriptions and drive enrichment.
+#
+# Acceptance targets (post-enrichment):
+#   - top-3 hit rate >= 90% (expected_tool in top 3 for >=90% of queries)
+#   - top-1 hit rate >= 70% (expected_tool ranked #1 for >=70% of queries)
+#
+# Distribution (46 queries):
+#   shodan: 6, dns: 7, vt: 7, whois: 5, ripestat: 15, otx: 6
+#
+# Style notes:
+#   - Mix of broad ("who registered this domain") and specific
+#     ("PTR record") phrasing.
+#   - Singular/plural and tense variants exercise the no-stemming
+#     tokenizer (see FastMCP bm25.py).
+#   - OSINT synonyms are deliberately included (PTR/reverse DNS,
+#     CIDR/prefix, ASN/autonomous system, pulse/threat report).
+
+queries:
+  # ── Shodan (6) ───────────────────────────────────────────────────
+  - query: "open ports on this IP"
+    expected_tool: shodan_host_lookup
+  - query: "what services are running on this IP address"
+    expected_tool: shodan_host_lookup
+  - query: "search for exposed Elasticsearch instances"
+    expected_tool: shodan_search
+  - query: "find devices with SSH open in Germany"
+    expected_tool: shodan_search
+  - query: "how many systems run RDP"
+    expected_tool: shodan_count
+  - query: "check my Shodan API quota"
+    expected_tool: shodan_info
+
+  # ── DNS OSINT (7) ────────────────────────────────────────────────
+  - query: "DNS A record for a domain"
+    expected_tool: dns_query
+  - query: "find MX records for a mail server"
+    expected_tool: dns_query
+  - query: "all DNS records for a domain"
+    expected_tool: dns_query_all
+  - query: "reverse DNS lookup for an IP"
+    expected_tool: dns_reverse_lookup
+  - query: "PTR record for an IP"
+    expected_tool: dns_reverse_lookup
+  - query: "look up DNS for many domains in bulk"
+    expected_tool: dns_bulk_query
+  - query: "is DNS propagation complete worldwide"
+    expected_tool: dns_propagation_check
+
+  # ── VirusTotal (7) ───────────────────────────────────────────────
+  - query: "is this hash malicious"
+    expected_tool: vt_file_report
+  - query: "check a SHA-256 against antivirus engines"
+    expected_tool: vt_file_report
+  - query: "scan a URL with VirusTotal"
+    expected_tool: vt_url_scan
+  - query: "URL reputation report"
+    expected_tool: vt_url_report
+  - query: "domain reputation on VirusTotal"
+    expected_tool: vt_domain_report
+  - query: "IP threat intelligence via VirusTotal"
+    expected_tool: vt_ip_report
+  - query: "search VirusTotal Intelligence for files matching a pattern"
+    expected_tool: vt_search
+
+  # ── WHOIS (5) ────────────────────────────────────────────────────
+  - query: "who registered this domain"
+    expected_tool: whois_domain
+  - query: "domain registration data"
+    expected_tool: whois_domain
+  - query: "who owns this IP address"
+    expected_tool: whois_ip
+  - query: "ASN registration via RDAP"
+    expected_tool: whois_asn
+  - query: "CIDR prefix routing and registration"
+    expected_tool: whois_prefix
+
+  # ── RIPEStat (15) ────────────────────────────────────────────────
+  - query: "what AS announces this prefix"
+    expected_tool: ripestat_network_info
+  - query: "BGP route updates over time for a prefix"
+    expected_tool: ripestat_bgp_updates
+  - query: "prefixes announced by an autonomous system"
+    expected_tool: ripestat_announced_prefixes
+  - query: "neighbouring ASNs in BGP"
+    expected_tool: ripestat_asn_neighbours
+  - query: "how visible is a prefix in routing tables"
+    expected_tool: ripestat_visibility
+  - query: "is this AS authorized to announce this prefix"
+    expected_tool: ripestat_rpki_validation
+  - query: "geolocation of an IP"
+    expected_tool: ripestat_maxmind_geo_lite
+  - query: "is this IP on a DNS blocklist"
+    expected_tool: ripestat_dns_blocklists
+  - query: "current routing status of a prefix"
+    expected_tool: ripestat_routing_status
+  - query: "live BGP routes for a prefix from a route collector"
+    expected_tool: ripestat_looking_glass
+  - query: "ROA history for a prefix"
+    expected_tool: ripestat_rpki_history
+  - query: "RIR allocation for a prefix"
+    expected_tool: ripestat_rir
+  - query: "historical WHOIS records for an IP over time"
+    expected_tool: ripestat_historical_whois
+  - query: "full DNS delegation chain for a domain"
+    expected_tool: ripestat_dns_chain
+  - query: "reverse DNS delegations for a prefix"
+    expected_tool: ripestat_reverse_dns
+
+  # ── OTX (6) ──────────────────────────────────────────────────────
+  - query: "AlienVault threat reports about an IP"
+    expected_tool: otx_indicator_full
+  - query: "intel reports mentioning a domain"
+    expected_tool: otx_indicator_full
+  - query: "search OTX pulses by keyword"
+    expected_tool: otx_search_pulses
+  - query: "details on a specific OTX pulse"
+    expected_tool: otx_pulse_details
+  - query: "list OTX pulses I subscribe to"
+    expected_tool: otx_subscribed_pulses
+  - query: "create a new threat report on OTX"
+    expected_tool: otx_create_pulse

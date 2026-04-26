@@ -44,28 +44,33 @@ def _curate_account_info(info: dict) -> dict:
     tags={"shodan", "account"},
 )
 async def shodan_info(ctx: Context) -> dict:
-    """Get information about your Shodan API account including usage limits and current status.
+    """Get Shodan API account info — quota, credits, plan, and feature access.
 
-    Returns detailed account information:
+    Returns the calling user's Shodan account profile:
     - Query credits remaining (for search operations)
     - Scan credits available (for network scanning)
-    - Number of monitored IPs in your account
-    - Current subscription plan details
+    - Monitored IPs in the account
+    - Current subscription plan
     - HTTPS API access status
     - Unlocked features and remaining unlocks
 
-    Best for: Resource planning, quota management, understanding API limitations.
-    Use cases: "How many searches can I still do?", "What's my current plan?",
-    "Do I have scan credits available?"
+    Common phrasings this answers:
+    - "check my Shodan API quota / credits"
+    - "how many searches can I still do"
+    - "what is my current Shodan plan"
+    - "do I have scan credits left"
 
-    Tip: Check this regularly during intensive research sessions to avoid
+    Best for: resource planning, quota management, understanding API limits
+    before running expensive queries.
+
+    Tip: check this regularly during intensive research sessions to avoid
     hitting rate limits.
 
     Args:
         ctx: FastMCP request context (injected automatically).
 
     Returns:
-        Curated dict with account information.
+        Curated dict with the account quota and plan information.
     """
     client = get_client(ctx)
 

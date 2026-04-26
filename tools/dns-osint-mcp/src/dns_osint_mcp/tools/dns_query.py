@@ -64,15 +64,34 @@ async def dns_query(  # pylint: disable=too-many-arguments,too-many-positional-a
         Field(description="Query timeout in seconds.", gt=0),
     ] = 10.0,
 ) -> dict:
-    """Query DNS records for a domain.
+    """Look up a single DNS record type for one domain.
 
-    Use this tool to look up specific DNS record types for a domain.
-    Returns the matching records, count, and timing information.
+    Supports A, AAAA, MX, TXT, NS, SOA, CNAME, CAA, SRV, and PTR record
+    types. Use this to query a specific DNS record type for a domain.
+    For PTR lookups by IP (the common case), use ``dns_reverse_lookup``
+    — it handles the IP-to-reverse-name conversion. To use PTR via this
+    tool you must provide the reverse-DNS name explicitly
+    (e.g. ``8.8.8.8.in-addr.arpa`` or the matching ``ip6.arpa`` form);
+    raw IPs are not converted. Returns the matching records, count,
+    resolver used, and timing information.
+
+    Common phrasings this answers:
+    - "DNS A record for a domain" / "AAAA record for example.com"
+    - "find MX records for a mail server"
+    - "query TXT record for SPF / DKIM / DMARC"
+    - "NS record / nameservers for a domain"
+    - "SOA record / start of authority for a domain"
+    - "CNAME / alias for a hostname"
+    - "CAA record (certificate authority authorization)"
+    - "SRV record for a service"
+
+    For all record types at once, use dns_query_all. For many domains at
+    once, use dns_bulk_query.
 
     Examples:
-        - Look up A records for example.com
-        - Check MX records to find mail servers
-        - Query TXT records for SPF/DKIM configuration
+        - look up A records for example.com
+        - check MX records to find mail servers for a domain
+        - query TXT records for SPF / DKIM / DMARC configuration
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)

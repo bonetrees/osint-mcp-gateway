@@ -56,11 +56,18 @@ def _curate_maxmind_geo_lite(raw: dict) -> dict:
     tags={"ripestat", "geolocation"},
 )
 async def maxmind_geo_lite(ctx: Context, resource: ResourceStr) -> dict:
-    """Get IP geolocation data from MaxMind GeoLite via RIPEstat.
+    """IP geolocation via MaxMind GeoLite — country, city, and coordinates for an IP or prefix.
 
-    Returns city-level geolocation for IPs and country-level
-    aggregation for prefixes. Returns up to 50 locations with a
-    total count. No MaxMind API key needed.
+    Returns city-level geolocation for IP addresses and country-level
+    aggregation for CIDR prefixes. Returns up to 50 locations with a
+    total count. No MaxMind API key needed (proxied via RIPEstat).
+
+    Common phrasings this answers:
+    - "geolocation of an IP" / "geo lookup for an IP"
+    - "where is this IP located physically"
+    - "city / country for an IP address"
+    - "MaxMind / GeoIP / GeoLite lookup"
+    - "geolocate a prefix"
 
     Examples:
         - resource: "8.8.8.8" — Google DNS location

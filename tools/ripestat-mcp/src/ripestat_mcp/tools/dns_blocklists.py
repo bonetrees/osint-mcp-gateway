@@ -61,10 +61,18 @@ def _curate_dns_blocklists(raw: dict) -> dict:
     tags={"ripestat", "dns", "reputation"},
 )
 async def dns_blocklists(ctx: Context, resource: IPAddressStr) -> dict:
-    """Check if an IP is listed on DNS-based blocklists (DNSBLs).
+    """Is this IP on a DNS blocklist (DNSBL)? — checks Spamhaus, Barracuda, and others.
 
-    Checks multiple blocklists including Spamhaus, Barracuda, and
-    others. Returns which blocklists the IP appears on.
+    Checks an IP address against multiple DNS-based blocklists (DNSBLs)
+    used for email anti-spam and abuse detection. Returns which
+    blocklists the IP appears on.
+
+    Common phrasings this answers:
+    - "is this IP on a DNS blocklist" / "DNSBL check"
+    - "is this IP on a spam blacklist"
+    - "is this IP listed on Spamhaus / Barracuda"
+    - "RBL / DNSBL listing for an IP"
+    - "is this IP a known spam source"
 
     Examples:
         - resource: "8.8.8.8" — Google DNS (likely clean)
@@ -74,7 +82,7 @@ async def dns_blocklists(ctx: Context, resource: IPAddressStr) -> dict:
     Wait approximately 5 seconds and retry the same query to get
     complete results.
 
-    Use for email infrastructure investigation and spam/abuse
+    Use for email infrastructure investigation and spam / abuse
     detection.
     """
     logger.info("dns_blocklists called for %s", resource)

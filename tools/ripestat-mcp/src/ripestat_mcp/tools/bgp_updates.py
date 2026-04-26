@@ -66,11 +66,18 @@ async def bgp_updates(
     starttime: str | None = None,
     endtime: str | None = None,
 ) -> dict:
-    """Get recent BGP announcements and withdrawals for an ASN or prefix.
+    """Recent BGP route updates over time — announcements and withdrawals for an ASN or prefix.
 
-    Defaults to the last 1 hour if no time range is specified. Returns
-    up to 50 most recent updates. Type "A" = announcement,
-    "W" = withdrawal.
+    Returns the BGP update stream for a resource over a chosen time
+    window. Type "A" = announcement, "W" = withdrawal. Defaults to the
+    last 1 hour if no time range is specified. Returns up to 50 most
+    recent updates.
+
+    Common phrasings this answers:
+    - "BGP route updates over time" / "BGP changes for a prefix or AS"
+    - "recent BGP announcements and withdrawals"
+    - "routing churn / instability over a window"
+    - "history of route changes for a prefix"
 
     Examples:
         - resource: "AS3333" — RIPE NCC BGP changes
@@ -78,8 +85,8 @@ async def bgp_updates(
         - resource: "8.8.8.0/24" — Google DNS prefix
 
     Tips:
-        - Narrow the time window for busy prefixes to avoid hitting caps
-        - Check total_updates to see if results were capped
+        - narrow the time window for busy prefixes to avoid hitting caps
+        - check total_updates to see if results were capped
 
     After reviewing updates, compare with current routing state or
     live path visibility to assess impact.

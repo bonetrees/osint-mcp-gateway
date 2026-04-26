@@ -52,30 +52,31 @@ async def shodan_count(
         Field(description="Shodan search query (same syntax as search tool)"),
     ],
 ) -> dict:
-    """Get the total count of search results for a Shodan query without fetching actual host data.
+    """Count how many devices match a Shodan search query — totals only, no host records.
 
-    This tool is essential for:
-    - Understanding the scale of search results before running expensive queries
-    - Researching global trends and statistics
-    - Planning comprehensive data collection strategies
-    - Validating query effectiveness without using search credits
+    Use this when the question is "how many" rather than "which ones". Cheaper
+    and faster than shodan_search because no host data is fetched.
 
-    Returns total counts plus faceted breakdowns when available (by country,
-    organization, port, etc.).
+    Common phrasings this answers:
+    - "how many systems run RDP / SSH / HTTP"
+    - "how many devices have port 22 open in country X"
+    - "how many hosts are exposed to a CVE"
+    - "scale of an exposure", "count of devices matching a filter"
 
-    Best for: Scale assessment, trend analysis, query validation.
-    Example uses: "How many Apache servers exist globally?", "Count of IoT
-    devices in Germany", "Scale of CVE-2017-0144 exposure"
+    Returns the total match count plus faceted breakdowns when available
+    (by country, organization, port, protocol, product, version).
 
-    Tip: Always check result counts before running full searches to understand
-    result scope and plan accordingly.
+    Best for: scale assessment, trend analysis, query validation, estimating
+    cost before running a full shodan_search.
+
+    Tip: always check the count first when planning a large investigation.
 
     Args:
         ctx: FastMCP request context (injected automatically).
-        query: Shodan search query (same syntax as search tool).
+        query: Shodan search query (same syntax as the search tool).
 
     Returns:
-        Curated dict with count results.
+        Curated dict with the total count and any facets.
     """
     client = get_client(ctx)
 

@@ -40,10 +40,17 @@ def _curate_announced_prefixes(raw: dict) -> dict:
     tags={"ripestat", "prefix"},
 )
 async def announced_prefixes(ctx: Context, resource: ASNStr) -> dict:
-    """List all prefixes currently announced by an ASN.
+    """List all prefixes currently announced by an ASN / autonomous system.
 
-    Shows the IPv4 and IPv6 address space an organization originates
-    in BGP. Returns up to 50 prefixes with a total count.
+    Shows the IPv4 and IPv6 address space (CIDR prefixes / network
+    ranges) an organization originates in BGP. Returns up to 50 prefixes
+    with a total count.
+
+    Common phrasings this answers:
+    - "prefixes announced by an ASN / autonomous system"
+    - "what CIDR ranges does an AS announce"
+    - "IPv4 and IPv6 prefixes for an AS"
+    - "address space footprint of an organization"
 
     Examples:
         - resource: "AS3333" — RIPE NCC

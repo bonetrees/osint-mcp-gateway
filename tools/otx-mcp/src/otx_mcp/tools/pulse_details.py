@@ -61,10 +61,17 @@ async def pulse_details(
         ),
     ],
 ) -> dict:
-    """Get full metadata for a specific OTX pulse by ID.
+    """Full metadata for a specific OTX pulse / threat intel report by ID.
 
-    Returns pulse metadata including name, description, tags, targeted
-    countries, adversary, TLP level, MITRE ATT&CK IDs, and references.
+    Returns the complete pulse metadata: name, description, tags,
+    targeted countries, adversary, TLP level, MITRE ATT&CK IDs, and
+    references. A pulse is an OTX community-authored threat intelligence
+    report.
+
+    Common phrasings this answers:
+    - "details on a specific OTX pulse"
+    - "full metadata for an OTX pulse / threat report"
+    - "OTX pulse details by ID"
 
     Use ``pulse_indicators`` to get the actual IOCs from this pulse.
     TLP color indicates sharing restrictions: white (unrestricted),

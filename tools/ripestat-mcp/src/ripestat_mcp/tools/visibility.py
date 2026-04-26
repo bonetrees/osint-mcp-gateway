@@ -86,11 +86,19 @@ def _curate_visibility(raw: dict) -> dict:
     tags={"ripestat", "prefix"},
 )
 async def visibility(ctx: Context, resource: ResourceStr) -> dict:
-    """Check how visible a prefix is across RIPE RIS route collectors.
+    """How visible is a prefix in BGP routing tables — RIPE RIS collector visibility breakdown.
 
     Shows which BGP route collectors see the prefix and how many
     full-table peers at each collector can reach it. Includes an
-    IPv4-based summary of full/partial/no visibility across all collectors.
+    IPv4-based summary of full / partial / no visibility across all
+    collectors.
+
+    Common phrasings this answers:
+    - "how visible is a prefix in routing tables"
+    - "is this prefix globally visible in BGP"
+    - "prefix propagation / visibility check"
+    - "is this prefix being reached by all peers"
+    - "RIS collector visibility"
 
     Examples:
         - resource: "193.0.0.0/21" — RIPE NCC prefix

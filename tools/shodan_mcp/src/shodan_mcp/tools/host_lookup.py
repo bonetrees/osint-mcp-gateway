@@ -75,24 +75,28 @@ async def shodan_host_lookup(
         bool, Field(description="Return minimal data with only essential fields")
     ] = False,
 ) -> dict:
-    """Look up comprehensive information about a specific IPv4 address using Shodan.
+    """Look up comprehensive information about a single IPv4 address using Shodan.
 
-    This tool provides detailed host intelligence including:
-    - Open ports and running services with banners
-    - Geographic location and network ownership details
-    - Service versions and product information
-    - Historical scan data (if requested)
-    - Vulnerability information when available
+    Returns the full host profile from Shodan's last scan: open ports and
+    running services, service banners, geographic location, ASN and network
+    ownership, software products and versions, hostnames, and any known
+    vulnerabilities (CVEs) Shodan has tagged for the host.
 
-    Best for: Investigating specific hosts, security assessment, network reconnaissance.
-    Common use cases: "What services run on 8.8.8.8?", "Check if this IP has
-    vulnerabilities", "Get details about this server"
+    Common phrasings this answers:
+    - "what ports are open on this IP", "which services are running"
+    - "service banners and versions for this host"
+    - "vulnerabilities / CVEs known for this IP"
+    - "geolocation, organization, or ASN for an IP"
 
-    Tip: Use history=true for temporal analysis of how services have changed over time.
+    Best for: investigating a specific host, security assessment, network
+    reconnaissance, identifying exposed services on one IP.
+
+    Tip: use history=true for temporal analysis of how the host's services
+    have changed over time.
 
     Args:
         ctx: FastMCP request context (injected automatically).
-        ip: IPv4 address to look up (e.g., '8.8.8.8'). Must be a valid IPv4 address.
+        ip: IPv4 address to look up (e.g., '8.8.8.8').
         history: Include historical scan data (default: False).
         minify: Return minimal data with only essential fields (default: False).
 

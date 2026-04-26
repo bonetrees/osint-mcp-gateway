@@ -91,14 +91,24 @@ async def search_pulses(
         ),
     ] = 10,
 ) -> dict:
-    """Search OTX pulses by keyword across all public threat intel.
+    """Search OTX pulses (community threat intel reports) by keyword across public threat intelligence.
 
-    Returns pulse summaries with metadata. Use ``pulse_details`` for full
-    metadata on a specific pulse, or ``pulse_indicators`` to extract IOCs.
+    Returns pulse / threat-report summaries with metadata. A pulse is a
+    community-authored threat intelligence report on AlienVault OTX —
+    typically about a malware family, threat actor, campaign, or CVE.
+
+    Common phrasings this answers:
+    - "search OTX pulses by keyword"
+    - "find threat intel reports about a malware family / actor"
+    - "search community threat reports"
+    - "OTX search for a CVE / actor / ransomware"
+
+    Use ``pulse_details`` for full metadata on a specific pulse, or
+    ``pulse_indicators`` to extract the IOCs from a pulse.
 
     ``exact_match`` indicates whether the query matched a specific
-    indicator in OTX (useful for IOC lookups). Descriptions are truncated
-    to 300 characters in search results.
+    indicator in OTX (useful for IOC lookups). Descriptions are
+    truncated to 300 characters in search results.
 
     Examples:
         query="ransomware"

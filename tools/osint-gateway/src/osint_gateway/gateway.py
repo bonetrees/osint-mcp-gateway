@@ -8,6 +8,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
+from fastmcp.server import create_proxy
+from fastmcp.server.transforms.search import BM25SearchTransform
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -33,7 +35,16 @@ async def gateway_lifespan(
         await monitor.stop()
 
 
-gateway = FastMCP("OSINT Gateway", lifespan=gateway_lifespan)
+gateway = FastMCP(
+    "OSINT Gateway",
+    lifespan=gateway_lifespan,
+    transforms=[
+        BM25SearchTransform(
+            max_results=8,
+            always_visible=["list_backends", "gateway_status"],
+        ),
+    ],
+)
 
 
 @gateway.custom_route("/health", methods=["GET"])
@@ -42,10 +53,10 @@ async def health_check(_request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "server": "osint-gateway"})
 
 
-# Mount backend proxies — as_proxy() is lazy, no connection at mount time
+# Mount backend proxies — create_proxy() is lazy, no connection at mount time
 for _key, _config in BACKENDS.items():
     logger.info("Mounting backend: %s → %s", _key, _config["url"])
-    gateway.mount(FastMCP.as_proxy(_config["url"]), prefix=_key)
+    gateway.mount(create_proxy(_config["url"]), namespace=_key)
 
 
 def get_health_monitor(ctx) -> HealthMonitor:

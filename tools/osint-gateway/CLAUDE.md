@@ -1,6 +1,6 @@
 # OSINT Gateway
 
-MCP gateway that aggregates Shodan, DNS OSINT, and VirusTotal backend servers into a single endpoint. Claude connects to one gateway instead of three separate servers.
+MCP gateway that aggregates six OSINT backend servers (Shodan, DNS OSINT, VirusTotal, WHOIS, RIPEStat, OTX) into a single endpoint. Claude connects to one gateway and discovers tools by intent via BM25 search instead of receiving the full 53-tool catalog up front.
 
 ## Commands
 
@@ -8,7 +8,7 @@ MCP gateway that aggregates Shodan, DNS OSINT, and VirusTotal backend servers in
 # Install
 cd tools/osint-gateway && poetry install
 
-# Test
+# Test (44 unit + 3 BM25 corpus tests; corpus tests skip if gateway isn't running)
 poetry run pytest tests/ -v
 
 # Lint
@@ -25,25 +25,39 @@ poetry run python -m osint_gateway --transport streamable-http --port 9000
 src/osint_gateway/
 ├── __init__.py            # Version metadata
 ├── logging_config.py      # Centralized logging (GATEWAY_LOG_LEVEL env var)
-├── backends.py            # BACKENDS dict — single source of truth for topology
+├── backends.py            # BACKENDS dict — single source of truth for topology + tool_count
 ├── health.py              # HealthMonitor — async background health checks
-├── gateway.py             # FastMCP instance + composition + lifespan
+├── gateway.py             # FastMCP instance + composition + lifespan + BM25SearchTransform
 ├── __main__.py            # CLI entrypoint (argparse: transport, host, port, health-interval)
 └── tools/
     ├── __init__.py         # Imports local tools (triggers registration)
-    ├── list_backends.py    # Introspection: backends + tools overview
+    ├── list_backends.py    # Introspection: backends + health + tool_count from config
     └── gateway_status.py   # Diagnostics: per-backend health state
 ```
+
+## How It Works
+
+1. `FastMCP("OSINT Gateway", ...)` is constructed with a `BM25SearchTransform` and a `gateway_lifespan` that runs the HealthMonitor.
+2. The constructor passes `transforms=[BM25SearchTransform(max_results=8, always_visible=["list_backends", "gateway_status"])]`.
+3. The module-level mount loop calls `create_proxy(url)` + `gateway.mount(proxy, namespace=key)` for each backend. `create_proxy()` is lazy — no connection at mount time, so down backends don't crash the gateway.
+4. `BM25SearchTransform` builds its index lazily on first search and rebuilds it automatically when the catalog changes.
+5. `/health` is registered via `@gateway.custom_route("/health")` for Docker HEALTHCHECK and orchestrator probes.
+6. The HealthMonitor runs on its own task during the lifespan; tools access it via `get_health_monitor(ctx)`.
+7. `BM25SearchTransform` replaces the full tool catalog with two synthetic tools (`search_tools`, `call_tool`). `list_backends` and `gateway_status` are pinned as always-visible. The 51 backend tools are hidden from `list_tools()` but remain fully callable — both via the `call_tool` proxy (Path A) and directly by name (Path B).
+8. `list_backends` returns topology + health + tool counts (no per-backend tool name lists). Counts are hardcoded in `BACKENDS` in `backends.py` and updated when backends ship new tools. Discovery happens via `search_tools`.
 
 ## Key Patterns
 
 ### Backend Topology (`backends.py`)
+
 - `BACKENDS` dict is the single source of truth — gateway, health monitor, and tools iterate it
-- URLs configurable via env vars (`SHODAN_MCP_URL`, `DNS_MCP_URL`, `VT_MCP_URL`)
+- Each entry carries `url`, `display_name`, `description`, and `tool_count`. `tool_count` is the per-backend authoritative count and is summed (plus `LOCAL_TOOL_COUNT = 2`) to produce `total_tools`
+- URLs configurable via env vars (`SHODAN_MCP_URL`, `DNS_MCP_URL`, `VT_MCP_URL`, `WHOIS_MCP_URL`, `RIPESTAT_MCP_URL`, `OTX_MCP_URL`)
 - Defaults use docker-compose service names: `http://shodan:8000/mcp`, etc.
 - `get_health_url(key)` derives `/health` from `/mcp` URL
 
 ### Health Monitor (`health.py`)
+
 - `HealthMonitor(interval=60, timeout=5.0)` — async background task
 - `start()` is idempotent (no-op if already running), creates httpx client + runs initial check
 - `stop()` cancels task and closes client, resets both to `None`
@@ -54,50 +68,53 @@ src/osint_gateway/
 - `interval=0` disables periodic loop (used in tests)
 
 ### Gateway Composition (`gateway.py`)
-- `FastMCP("OSINT Gateway")` with `gateway_lifespan` managing HealthMonitor lifecycle
+
+- `FastMCP("OSINT Gateway", lifespan=..., transforms=[BM25SearchTransform(...)])` constructor
 - `/health` route via `@gateway.custom_route("/health")` — FastMCP does NOT auto-expose this
-- Module-level mount loop: `FastMCP.as_proxy(url)` + `mount(proxy, prefix=key)` for each backend
-- `as_proxy()` is lazy — no connection at mount time, safe for degraded startup
+- Module-level mount loop: `create_proxy(url)` (imported from `fastmcp.server`) + `gateway.mount(proxy, namespace=key)` for each backend
+- `create_proxy()` is lazy — no connection at mount time, safe for degraded startup
 - `get_health_monitor(ctx)` extracts from `ctx.request_context.lifespan_context["health_monitor"]`
 - `configure(host, port, health_interval)` sets `run_kwargs` and `_health_interval` before `run()`
 
+### Tool Discovery (BM25)
+
+- `BM25SearchTransform` (FastMCP 3.2.4+) indexes proxied tool **names**, **descriptions**, and **parameter names/descriptions**. Tool tags are NOT indexed — they're useful for `Visibility` transforms but invisible to BM25.
+- Tokenizer is lowercase + alphanumeric split + filter ≤1-char tokens; **no stemming**, no synonym expansion. Authoritative reference: `fastmcp/server/transforms/search/bm25.py`.
+- `always_visible=["list_backends", "gateway_status"]` pins both local tools so Claude has orientation without searching.
+- `max_results=8` accommodates cross-backend overlap (e.g. IP enrichment from Shodan + OTX + VirusTotal).
+- **Two call paths**: clients can call discovered tools either via the `call_tool` proxy (Path A: `search → call_tool`) or directly by name (Path B). Both go through the same pipeline. Direct calls work even when a tool is hidden from `list_tools()` — the transform controls discovery, not access.
+- **Description enrichment** is part of every backend's tool docstring contract: include linguistic variants (singular / plural, present / past) and OSINT synonyms (PTR / reverse DNS, CIDR / prefix, ASN / autonomous system, pulse / threat report, etc.). The corpus at `tests/data/bm25_query_corpus.yaml` is the regression test for this contract.
+
 ### Local Tools (`tools/`)
+
 - Registered directly on the `gateway` FastMCP instance (not proxied)
 - Access health state via `get_health_monitor(ctx)` from `gateway.py`
-- `list_backends`: calls `gateway.get_tools()` (server-side API, returns `dict[str, Tool]`), filters by prefix to build per-backend tool lists, overlays health status
+- `list_backends`: returns topology + health + `tool_count` from `BACKENDS` config. Does NOT call FastMCP introspection (in 3.x `get_tools()` is removed and `list_tools()` is BM25-filtered anyway). Counts are maintained alongside descriptions per backend — same maintenance moment.
 - `gateway_status`: reads HealthMonitor state, derives overall status (healthy/degraded/all_down)
 - Both return dicts — FastMCP serializes to JSON. Designed as read-only status helpers, but gateway misconfiguration (missing lifespan context) can still surface as errors.
 - Annotations: `readOnlyHint=True`, `openWorldHint=False`
-- Note: `FastMCP.get_tools()` is the server-side method; `Client.list_tools()` is client-side
 
 ### CLI (`__main__.py`)
+
 - argparse: `--transport` (streamable-http), `--host` (0.0.0.0), `--port` (9000), `--health-interval` (60)
 - Deferred imports: `gateway` imported inside `main()` to control module-level mount logging
 - Security warning logged when host is not loopback
 - `tools` package imported for side-effect registration
 
 ### Testing
+
 - `httpx.MockTransport` with handler functions for health check simulation
 - `monkeypatch` on `httpx.AsyncClient` for lifecycle tests that exercise `start()`/`stop()`
 - `caplog` + temporary `propagate=True` for log assertion (save/restore original value)
-- 40 tests: 26 health (8 classes) + 14 gateway (4 classes)
-
-## Implementation Status
-
-| Phase | Status | PR |
-|-------|--------|----|
-| 1 — Scaffold | Complete | #35 |
-| 2 — Health Monitor | Complete | #36 |
-| 3 — Gateway Composition + CLI | Complete | #37 |
-| 4 — Local Tools | Complete | #38 |
-| 5 — Tests | Complete | #39 |
-| 6 — Docker + Docs | Complete | #40 |
+- `composition_client` fixture builds a test gateway with the same BM25 transform plus stub `list_backends` / `gateway_status` tools so `always_visible` has something to pin. Mock backends are mounted directly (not via `create_proxy`) so their tools are reachable without a network handshake.
+- Empty BM25 search results surface via `result.structured_content["result"]`, not `content[0].text` (content is empty when there are no hits).
+- 44 unit tests + 3 corpus tests in two modules: `tests/test_gateway.py` (TestComposition, TestGatewayStatus, TestListBackends, TestUnreachableProxyBehavior, TestToolSearch) and `tests/test_bm25_corpus.py` (corpus regression).
 
 ## Docker
 
-- **Dockerfile** follows the `dns-osint-mcp` pattern: multi-stage build, `python:3.13-slim`, non-root `appuser`
+- **Dockerfile** follows the `dns-osint-mcp` pattern: multi-stage build, `python:3.13-slim`, non-root `appuser`. FastMCP version flows from `pyproject.toml` → `poetry.lock` → exported `requirements.txt` — no version pinning in the Dockerfile itself.
 - **Internal port 8000** — compose maps externally to 9000. `__main__.py` defaults to 9000 for local dev; Docker overrides via CMD
-- **`read_only: true`** in compose for security
+- `read_only: true` in compose for security
 - **HEALTHCHECK** uses `urllib.request.urlopen('http://localhost:8000/health')` — `/health` registered via `@gateway.custom_route` in `gateway.py`
 
 ```bash
@@ -116,6 +133,10 @@ docker build -t osint-gateway tools/osint-gateway/
 
 ## Gotchas
 
-- **`setup_logging()` sets `propagate=False`** — pytest's `caplog` won't capture logs unless you temporarily set `propagate=True` on the logger. Always save/restore the original value.
+- `setup_logging()` **sets** `propagate=False` — pytest's `caplog` won't capture logs unless you temporarily set `propagate=True` on the logger. Always save/restore the original value.
 - **Black vs pylint on broad except** — Black may split `except Exception as exc:` across lines, moving the `# pylint: disable` comment to a line pylint doesn't check. Put the disable on the `except (` line.
-- **`as_proxy()` is lazy** — no connection at creation time. Safe for module-level mounting. Down backends don't crash the gateway.
+- `create_proxy()` **is lazy** — no connection at creation time. Safe for module-level mounting. Down backends don't crash the gateway.
+- **`gateway.list_tools()` is BM25-filtered** — server-side enumeration only returns synthetic + pinned tools, not the full namespaced catalog. The 2.x `get_tools()` API is removed in 3.x. `list_backends` therefore reads `tool_count` from `BACKENDS` config rather than introspecting the live catalog.
+- **Empty BM25 search results** — when no tools match, `result.content` is empty (`[]`) and the empty list is in `result.structured_content["result"]`. Test assertions that parse `content[0].text` will hit `IndexError`.
+- **Stale BM25 index after backend rebuild** — when a backend's tool descriptions change, restart the gateway container so its BM25 index re-fetches the upstream catalog (`docker compose restart osint-gateway`). The index rebuilds on first search.
+- **`tool_count` drift** — counts in `BACKENDS` can fall out of sync if a backend ships a new tool without updating the gateway. Treat `tool_count` as part of the same maintenance moment as descriptions: update both when a backend adds or removes tools.

@@ -80,20 +80,28 @@ async def vt_file_report(
         Field(description="SHA-256, SHA-1, or MD5 hash of the file to look up."),
     ],
 ) -> dict:
-    """Look up a file on VirusTotal by hash and return a detection summary.
+    """Look up a file on VirusTotal by hash (SHA-256, SHA-1, or MD5) and return a detection summary.
 
-    Use this tool when you have a file hash (SHA-256, SHA-1, or MD5) and
-    need to know if it's malicious, what threat it is, and key metadata.
+    Use this when you have a file hash (also called a fingerprint or digest)
+    and want to know whether the file is malicious, what malware family or
+    threat it represents, and its key metadata.
+
+    Common phrasings this answers:
+    - "is this hash malicious"
+    - "check a SHA-256 / SHA-1 / MD5 against antivirus engines"
+    - "VirusTotal report for a file hash"
+    - "what malware is this hash"
+    - "check a file fingerprint / digest for malware"
 
     Examples:
-        - Check if a hash from a threat report is malicious
-        - Get detection counts for a suspicious file
-        - Look up threat labels and file type info
+        - check if a hash from a threat report is malicious
+        - get detection counts and threat label for a suspicious file
+        - look up a file's type, size, and known names
 
     Tips:
-        - SHA-256 is preferred; MD5/SHA-1 may collide on different files
-        - Zero detections doesn't guarantee safety — check reputation too
-        - `top_detections` shows the first 10 vendor verdicts
+        - SHA-256 is preferred; MD5 and SHA-1 can collide on different files
+        - zero detections doesn't guarantee safety — also check reputation
+        - top_detections shows the first 10 vendor verdicts
     """
     client = get_client(ctx)
     try:

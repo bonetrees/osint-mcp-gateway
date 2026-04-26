@@ -78,21 +78,30 @@ async def whois_ip(
         Field(description="IPv4 or IPv6 address to look up (e.g. 8.8.8.8)."),
     ],
 ) -> dict:
-    """Look up IP address registration data via RDAP.
+    """IP address WHOIS / registration lookup via RDAP — owner, network block, RIR, abuse contact.
 
-    Use this tool to find who owns an IP address, which network block it
-    belongs to, the responsible RIR, and abuse contact information.
+    Use this when you have an IP address (IPv4 or IPv6) and want to know
+    who owns it, which network block / CIDR it belongs to, the responsible
+    Regional Internet Registry (RIR), and the abuse contact for reporting.
+
+    Common phrasings this answers:
+    - "who owns this IP" / "who owns this IP address"
+    - "WHOIS / RDAP lookup for an IP"
+    - "IP registration / network ownership"
+    - "abuse contact for an IP"
+    - "what network / CIDR is this IP in"
+    - "which RIR (ARIN, RIPE, APNIC, LACNIC, AFRINIC) registered this IP"
 
     Examples:
-        - "Who owns 8.8.8.8?" → network registration and organization
-        - "What network is 1.1.1.1 part of?" → CIDR block and RIR
-        - "Find abuse contact for a suspicious IP" → abuse_email field
+        - "who owns 8.8.8.8" -> network registration and organization
+        - "what network is 1.1.1.1 part of" -> CIDR block and RIR
+        - "find abuse contact for a suspicious IP" -> abuse_email field
 
     Tips:
-        - Accepts both IPv4 and IPv6 addresses
-        - Private/loopback/link-local addresses are rejected automatically
-        - For CIDR prefix lookups with BGP routing data, use the prefix tool
-        - Pivot to the ASN tool with the RIR or org for broader network context
+        - accepts both IPv4 and IPv6 addresses
+        - private / loopback / link-local addresses are rejected
+        - for CIDR prefix lookups with BGP routing data, use the prefix tool
+        - pivot to the ASN tool with the RIR or org for broader context
     """
     client = get_client(ctx)
     try:

@@ -204,16 +204,23 @@ async def indicator_section(
         ),
     ],
 ) -> dict:
-    """Get a specific section of indicator details from OTX.
+    """Get one OTX section for an indicator (geo, malware, passive DNS, reputation, etc.).
 
-    Use this instead of ``indicator_full`` when you only need one section
-    — saves context window. Each section is fully curated.
+    Targeted alternative to ``indicator_full`` — fetch only the section
+    you need from AlienVault OTX threat intelligence. Saves context
+    window when you don't need every section.
+
+    Common phrasings this answers:
+    - "OTX passive DNS for an IP / domain"
+    - "OTX reputation score for an IP"
+    - "OTX malware samples seen on an indicator"
+    - "geo data for an indicator from OTX"
 
     If unsure which sections are available, query the "general" section
     first — it lists available sections for the indicator type.
 
     The ``passive_dns`` section is especially valuable for infrastructure
-    pivoting. The ``reputation`` section (IPv4/IPv6 only) provides a
+    pivoting. The ``reputation`` section (IPv4 / IPv6 only) provides a
     threat score and observed malicious activities.
 
     Examples:

@@ -76,15 +76,25 @@ async def dns_bulk_reverse_lookup(  # pylint: disable=too-many-arguments,too-man
         Field(description="Maximum concurrent lookups (1-50)."),
     ] = 10,
 ) -> dict:
-    """Reverse DNS lookup for multiple IP addresses concurrently.
+    """Bulk reverse DNS lookup — query PTR records for many IP addresses at once, concurrently.
 
-    Use this tool to discover hostnames for many IPs at once.
-    Each IP is looked up independently — failures don't affect other lookups.
+    Use this to map a list of IP addresses to their hostnames in one call.
+    Each IP is looked up independently — one failure doesn't affect the
+    rest of the batch.
+
+    Common phrasings this answers:
+    - "PTR records for many IPs in bulk" / "bulk PTR lookup"
+    - "reverse DNS for a list of IPs"
+    - "map a list of IPs to hostnames"
+    - "rDNS audit across an IP range"
+
+    For a single IP, use dns_reverse_lookup. For forward DNS on many
+    domains, use dns_bulk_query.
 
     Examples:
-        - Map a list of IPs to their hostnames
-        - Identify owners of multiple suspicious IPs
-        - Bulk PTR record audit for an IP range
+        - map a list of IPs to their hostnames
+        - identify the owners of multiple suspicious IPs
+        - bulk PTR record audit for an IP range
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)

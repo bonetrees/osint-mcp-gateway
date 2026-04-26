@@ -74,11 +74,17 @@ async def my_pulses(
         ),
     ] = 10,
 ) -> dict:
-    """List pulses created by the authenticated OTX user.
+    """List my OTX pulses — pulses I created (the authenticated user's own pulses).
 
-    Use to check for duplicates before creating a new pulse, or to review
+    Returns the threat intel reports the calling user has authored. Use
+    to check for duplicates before creating a new pulse, or to review
     what you've previously documented. Shows subscriber count to gauge
     community interest.
+
+    Common phrasings this answers:
+    - "my OTX pulses I created"
+    - "list pulses I authored"
+    - "my OTX threat intel reports"
 
     Examples:
         (no args — returns up to 10 pulses)

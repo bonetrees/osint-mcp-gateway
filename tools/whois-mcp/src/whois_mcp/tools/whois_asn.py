@@ -83,20 +83,28 @@ async def whois_asn(
         Field(description="Autonomous System Number (e.g. 15169 or AS15169)."),
     ],
 ) -> dict:
-    """Look up ASN registration data via RDAP.
+    """ASN WHOIS / registration lookup via RDAP — Autonomous System operator, RIR, range.
 
-    Use this tool to find who operates an Autonomous System, its RIR,
-    allocated ASN range, and abuse contact.
+    Use this when you have an ASN (Autonomous System Number, AS number)
+    and want to know who operates it, which RIR allocated it, the
+    allocated ASN range, and the abuse contact.
+
+    Common phrasings this answers:
+    - "ASN registration via RDAP"
+    - "WHOIS lookup for an ASN" / "RDAP lookup for an autonomous system"
+    - "who operates this AS / autonomous system"
+    - "which RIR registered this ASN"
+    - "abuse contact for an ASN"
 
     Examples:
-        - "Who operates AS15169?" → Google's ASN registration
-        - "What organization owns ASN 13335?" → Cloudflare
-        - "Find abuse contact for an ASN" → abuse_email field
+        - "who operates AS15169" -> Google's ASN registration
+        - "what organization owns ASN 13335" -> Cloudflare
+        - "find abuse contact for an ASN" -> abuse_email field
 
     Tips:
-        - Accepts both numeric (15169) and prefixed (AS15169) formats
-        - For network prefix routing visibility, use the prefix tool
-        - Pivot to the IP tool with addresses from the network for ownership
+        - accepts both numeric (15169) and prefixed (AS15169) formats
+        - for network prefix routing visibility, use the prefix tool
+        - pivot to the IP tool with addresses from the network for ownership
     """
     client = get_client(ctx)
     try:
