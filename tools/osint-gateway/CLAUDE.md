@@ -108,7 +108,7 @@ src/osint_gateway/
 - `caplog` + temporary `propagate=True` for log assertion (save/restore original value)
 - `composition_client` fixture builds a test gateway with the same BM25 transform plus stub `list_backends` / `gateway_status` tools so `always_visible` has something to pin. Mock backends are mounted directly (not via `create_proxy`) so their tools are reachable without a network handshake.
 - Empty BM25 search results surface via `result.structured_content["result"]`, not `content[0].text` (content is empty when there are no hits).
-- 44 unit tests + 3 corpus tests in two modules: `tests/test_gateway.py` (TestComposition, TestGatewayStatus, TestListBackends, TestGetToolsUnreachable, TestToolSearch) and `tests/test_bm25_corpus.py` (corpus regression).
+- 44 unit tests + 3 corpus tests in two modules: `tests/test_gateway.py` (TestComposition, TestGatewayStatus, TestListBackends, TestUnreachableProxyBehavior, TestToolSearch) and `tests/test_bm25_corpus.py` (corpus regression).
 
 ## Docker
 

@@ -79,7 +79,7 @@ queries:
   - query: "CIDR prefix routing and registration"
     expected_tool: whois_prefix
 
-  # ── RIPEStat (9) ─────────────────────────────────────────────────
+  # ── RIPEStat (15) ────────────────────────────────────────────────
   - query: "what AS announces this prefix"
     expected_tool: ripestat_network_info
   - query: "BGP route updates over time for a prefix"
