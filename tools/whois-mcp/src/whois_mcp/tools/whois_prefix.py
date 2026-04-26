@@ -112,21 +112,30 @@ async def whois_prefix(
         Field(description="CIDR prefix to look up (e.g. 1.1.1.0/24)."),
     ],
 ) -> dict:
-    """Look up CIDR prefix registration and BGP routing visibility.
+    """CIDR prefix lookup — registration via RDAP plus BGP routing visibility from RIPEstat.
 
-    Combines RDAP registration data with RIPEstat routing data to show
-    who owns a prefix and whether it is announced in BGP.
+    Use this when you have a CIDR prefix (network range) and want both
+    its registration data (RDAP) and its BGP routing visibility (which
+    ASNs announce it, whether it's announced at all). Combines two
+    sources concurrently.
+
+    Common phrasings this answers:
+    - "CIDR prefix routing and registration"
+    - "who owns this CIDR prefix / network range"
+    - "is this prefix announced in BGP"
+    - "which ASNs announce this prefix"
+    - "WHOIS / RDAP lookup for a prefix or CIDR block"
 
     Examples:
-        - "Who owns 1.1.1.0/24?" → registration and announcing ASNs
-        - "Is 192.0.2.0/24 announced in BGP?" → announced field
-        - "What ASNs announce this prefix?" → announcing_asns list
+        - "who owns 1.1.1.0/24" -> registration and announcing ASNs
+        - "is 192.0.2.0/24 announced in BGP" -> announced field
+        - "what ASNs announce this prefix" -> announcing_asns list
 
     Tips:
-        - Accepts IPv4 and IPv6 CIDR notation (e.g. 2001:4860::/32)
-        - Host bits are normalized (1.1.1.1/24 → 1.1.1.0/24)
-        - If routing data is unavailable, registration data still returns
-        - Pivot to the ASN tool with announcing ASNs for operator details
+        - accepts IPv4 and IPv6 CIDR notation (e.g. 2001:4860::/32)
+        - host bits are normalized (1.1.1.1/24 -> 1.1.1.0/24)
+        - if routing data is unavailable, registration data still returns
+        - pivot to the ASN tool with announcing ASNs for operator details
     """
     client = get_client(ctx)
 
