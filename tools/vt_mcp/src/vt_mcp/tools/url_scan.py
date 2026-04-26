@@ -42,21 +42,28 @@ async def vt_url_scan(
         Field(description="The URL to submit for scanning (http:// or https://)."),
     ],
 ) -> dict:
-    """Submit a URL to VirusTotal for scanning.
+    """Submit a URL to VirusTotal for fresh scanning and analysis.
 
-    Use this tool when you want to trigger a fresh scan of a URL. This is
-    a **write operation** — the URL is sent to VirusTotal for analysis.
-    The scan is **non-blocking**: it returns an analysis ID immediately.
-    Check the URL report after a few minutes to see scan results.
+    Use this when you want VirusTotal to scan a URL right now and produce
+    a new analysis. This is a write operation — the URL is sent to
+    VirusTotal for analysis. The call is non-blocking and returns an
+    analysis ID immediately; results land asynchronously.
+
+    Common phrasings this answers:
+    - "scan a URL with VirusTotal" / "submit a URL for scanning"
+    - "trigger a fresh URL analysis"
+    - "rescan a URL" / "analyze a link"
 
     Examples:
-        - Submit a newly discovered suspicious URL for analysis
-        - Re-scan a URL that may have changed since last analysis
+        - submit a newly discovered suspicious URL for analysis
+        - rescan a URL that may have changed since last analysis
 
     Tips:
-        - This does NOT wait for scan completion — results are not immediate
-        - Check for an existing report before submitting a scan to avoid unnecessary API usage
-        - Free API tier: 4 requests/minute limit applies
+        - this does NOT wait for scan completion — call vt_url_report after
+          a few minutes to retrieve the result
+        - check for an existing report before submitting a scan to avoid
+          unnecessary API usage
+        - free API tier: 4 requests/minute limit applies
     """
     client = get_client(ctx)
     try:

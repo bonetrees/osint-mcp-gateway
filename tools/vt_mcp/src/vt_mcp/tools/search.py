@@ -76,22 +76,29 @@ async def vt_search(
         ),
     ] = LIMIT_DEFAULT,
 ) -> dict:
-    """Search VirusTotal Intelligence and return curated results.
+    """Search VirusTotal Intelligence — query files, URLs, domains, and IPs by attribute.
 
-    Use this tool to search across VirusTotal's database using VT
-    Intelligence queries. Supports file, URL, domain, and IP searches
-    with rich query syntax.
+    Use this to run a VT Intelligence query against VirusTotal's database
+    when you want to find files, URLs, domains, or IPs matching specific
+    attributes (size, tags, detection counts, type, etc.) rather than
+    looking up a known indicator.
+
+    Common phrasings this answers:
+    - "search VirusTotal Intelligence for files matching a pattern"
+    - "find malware samples with property X"
+    - "VT Intelligence query / hunt"
+    - "search VT for files / URLs / domains / IPs by attribute"
 
     Examples:
-        - ``type:peexe size:1MB+ positives:10+`` — large malicious EXEs
+        - ``type:peexe size:1MB+ positives:10+`` — large malicious EXE files
         - ``entity:url positives:5+`` — flagged URLs
         - ``tag:ransomware`` — files tagged as ransomware
 
     Tips:
-        - This is a **premium feature** — free API keys will get an error
-        - Results are type-aware: file results include extra fields
-        - Use `limit` to control result count (default 10, max 300)
-        - See VT Intelligence docs for full query syntax
+        - this is a premium feature — free API keys will get an error
+        - results are type-aware: file results include extra fields
+        - use limit to control result count (default 10, max 300)
+        - see VT Intelligence docs for full query syntax
     """
     client = get_client(ctx)
     try:

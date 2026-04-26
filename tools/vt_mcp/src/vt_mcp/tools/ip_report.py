@@ -145,22 +145,30 @@ async def vt_ip_report(
         ),
     ] = False,
 ) -> dict:
-    """Look up an IP address on VirusTotal and return reputation, network info, and resolutions.
+    """Look up an IP address on VirusTotal — threat intelligence, ASN, owner, and DNS resolutions.
 
-    Use this tool when you need to check an IP address's reputation, find
-    its owner/ASN, or see if security vendors flag it.
+    Use this when you have an IP address and want to check its threat
+    intelligence on VirusTotal: reputation score, ASN and owner,
+    geolocation, network block, and which hostnames have resolved to it.
+
+    Common phrasings this answers:
+    - "IP threat intelligence via VirusTotal"
+    - "is this IP malicious / flagged"
+    - "VirusTotal report for an IP"
+    - "ASN and owner for an IP via VirusTotal"
+    - "hostnames that resolved to an IP"
 
     Examples:
-        - Check a suspicious IP from firewall logs
-        - Find the ASN and owner of an IP address
-        - See if an IP is associated with malware C2
+        - check a suspicious IP from firewall logs
+        - find the ASN and owner of an IP address
+        - see if an IP is associated with malware command-and-control (C2)
 
     Tips:
-        - Only IPv4 is supported.
-        - `owner` is the AS organization name (e.g. "GOOGLE")
-        - Negative `reputation` suggests malicious activity
-        - Default mode returns up to ~20 hostname-only resolutions (1 API call)
-        - Set `enrich=True` for full resolution details with detection stats (2 API calls)
+        - only IPv4 is supported.
+        - owner is the AS organization name (e.g. "GOOGLE")
+        - negative reputation suggests malicious activity
+        - default mode returns up to ~20 hostname-only resolutions (1 API call)
+        - set enrich=True for full resolution details with detection stats (2 API calls)
     """
     client = get_client(ctx)
     try:

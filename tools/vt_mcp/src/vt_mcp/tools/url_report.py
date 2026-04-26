@@ -70,20 +70,27 @@ async def vt_url_report(
         Field(description="The URL to look up (http:// or https://)."),
     ],
 ) -> dict:
-    """Look up a URL on VirusTotal and return a detection summary.
+    """Look up a URL on VirusTotal — reputation, detection summary, and category labels.
 
-    Use this tool when you need to check if a URL is malicious, phishing,
-    or otherwise flagged by security vendors.
+    Use this when you have a URL (link) and want to know whether it's
+    malicious, phishing, scam, malware-distributing, or otherwise flagged
+    by security vendors.
+
+    Common phrasings this answers:
+    - "URL reputation report" / "is this URL malicious or phishing"
+    - "check a suspicious link" / "is this link safe"
+    - "VirusTotal report for a URL"
+    - "vendor categories for a URL"
 
     Examples:
-        - Check a suspicious link from an email
-        - Verify if a domain redirect chain is safe
-        - Get vendor categorizations for a URL
+        - check a suspicious link pulled from an email
+        - verify if a redirect chain ends somewhere safe
+        - get vendor categorizations and detection labels for a URL
 
     Tips:
-        - Include the full URL with scheme (https://example.com/path)
-        - `threat_names` lists vendor-specific detection labels
-        - Submit a URL for fresh analysis using the URL scan tool
+        - include the full URL with scheme (https://example.com/path)
+        - threat_names lists vendor-specific detection labels
+        - to trigger a fresh scan, use vt_url_scan
     """
     client = get_client(ctx)
     try:

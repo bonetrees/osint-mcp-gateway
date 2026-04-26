@@ -182,23 +182,31 @@ async def vt_domain_report(
         ),
     ] = False,
 ) -> dict:
-    """Look up a domain on VirusTotal and return reputation, DNS, subdomain, and HTTPS certificate info.
+    """Look up a domain on VirusTotal — reputation, DNS records, subdomains, and HTTPS certificate.
 
-    Use this tool when you need to check a domain's reputation, see its
-    DNS records, or find out if security vendors flag it.
+    Use this when you have a domain name and want to check its threat
+    reputation on VirusTotal, see its DNS records, list its subdomains,
+    or find out if security vendors flag it.
+
+    Common phrasings this answers:
+    - "domain reputation on VirusTotal"
+    - "is this domain malicious / safe / flagged"
+    - "subdomains for a domain"
+    - "VirusTotal report for a domain"
+    - "HTTPS certificate / SSL certificate for a domain"
 
     Examples:
-        - Check if a domain from a phishing email is malicious
-        - Get DNS records and registrar info for investigation
-        - See vendor categorizations for a domain
+        - check if a domain from a phishing email is malicious
+        - get DNS records and registrar info for an investigation
+        - see vendor categorizations for a domain
 
     Tips:
-        - Provide bare domain (example.com), not a full URL
-        - `dns_records` shows up to 20 recent DNS entries
-        - `popularity_ranks` shows traffic ranking from up to 5 sources
-        - `last_https_certificate` shows the domain's current HTTPS cert
-        - Default mode returns up to ~20 subdomain names (1 API call)
-        - Set `enrich=True` for subdomain detection stats and reputation (2 API calls)
+        - provide a bare domain (example.com), not a full URL
+        - dns_records shows up to 20 recent DNS entries
+        - popularity_ranks shows traffic ranking from up to 5 sources
+        - last_https_certificate shows the domain's current HTTPS cert
+        - default mode returns up to ~20 subdomain names (1 API call)
+        - set enrich=True for subdomain detection stats and reputation (2 API calls)
     """
     client = get_client(ctx)
     try:
