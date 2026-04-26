@@ -77,15 +77,26 @@ async def dns_query_all(  # pylint: disable=too-many-locals
         Field(description="Per-type query timeout in seconds.", gt=0),
     ] = 10.0,
 ) -> dict:
-    """Query all DNS record types for a domain concurrently.
+    """Look up every DNS record type for a domain in one call.
 
-    Queries A, AAAA, MX, TXT, NS, SOA, CNAME, CAA, and SRV records in
-    parallel (3 at a time). Missing record types are silently skipped.
+    Queries A, AAAA, MX, TXT, NS, SOA, CNAME, CAA, and SRV records
+    concurrently (3 at a time) and consolidates the results. PTR is
+    excluded — use dns_reverse_lookup for IP-to-hostname queries.
+    Missing record types are silently skipped so the response stays clean.
+
+    Common phrasings this answers:
+    - "all DNS records for a domain"
+    - "full DNS reconnaissance / enumeration on a domain"
+    - "every record type for a domain"
+    - "complete DNS picture / DNS audit for a domain"
+
+    For one record type at a time, use dns_query. PTR records are not
+    included here — use dns_reverse_lookup for an IP-to-hostname query.
 
     Examples:
-        - Full DNS reconnaissance on a target domain
-        - Enumerate all DNS records for security assessment
-        - Discover mail, nameserver, and certificate authority config
+        - full DNS reconnaissance on a target domain
+        - enumerate all DNS records for a security assessment
+        - discover mail, nameserver, and CAA configuration in one call
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)

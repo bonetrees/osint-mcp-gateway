@@ -58,15 +58,24 @@ async def dns_reverse_lookup(
         Field(description="Query timeout in seconds.", gt=0),
     ] = 10.0,
 ) -> dict:
-    """Reverse DNS lookup — find hostnames for an IP address.
+    """Reverse DNS lookup for a single IP — query the PTR record to map IP to hostname.
 
-    Use this tool to discover what domains point to a given IP address
-    by querying PTR records.
+    Use this tool to discover what hostname or domain a given IP address
+    resolves back to. Issues a single PTR record (PTR records) query for
+    one IP and returns the matching hostnames.
+
+    Common phrasings this answers:
+    - "PTR record for an IP" / "PTR record for 8.8.8.8"
+    - "reverse DNS lookup for an IP" / "rDNS for an address"
+    - "what hostname does this IP resolve to"
+    - "IP to hostname" / "find domain for an IP address"
+
+    For many IPs at once, use dns_bulk_reverse_lookup instead.
 
     Examples:
-        - Find the hostname for 8.8.8.8 (dns.google)
-        - Identify the owner of a suspicious IP
-        - Verify that an IP belongs to the expected organization
+        - 8.8.8.8 -> dns.google (Google Public DNS)
+        - identifying the owner of a suspicious IP via its PTR record
+        - confirming an IP belongs to the expected organization
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)

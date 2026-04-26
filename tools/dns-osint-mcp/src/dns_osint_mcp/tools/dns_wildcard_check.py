@@ -87,16 +87,24 @@ async def dns_wildcard_check(  # pylint: disable=too-many-arguments,too-many-pos
         Field(description="Per-query timeout in seconds.", gt=0),
     ] = 10.0,
 ) -> dict:
-    """Check if a domain has wildcard DNS records configured.
+    """Detect DNS wildcards — does a domain have wildcard DNS records (*.domain) configured?
 
     Generates random subdomains that should not exist and queries them.
-    If they resolve, wildcard DNS is likely configured. Also detects
-    CDN patterns in wildcard responses.
+    If they resolve, the domain is using wildcard DNS records — meaning
+    every subdomain answers, which makes brute-force subdomain
+    enumeration unreliable. Also detects CDN patterns in the wildcard
+    responses.
+
+    Common phrasings this answers:
+    - "detect DNS wildcards" / "wildcard DNS check"
+    - "does *.example.com resolve"
+    - "is this domain using a wildcard A record"
+    - "is subdomain enumeration viable for this domain"
 
     Examples:
-        - Check if *.example.com resolves (wildcard A record)
-        - Detect CDN-based wildcard configurations
-        - Verify subdomain enumeration viability
+        - check if *.example.com has a wildcard A or CNAME record
+        - detect CDN-based wildcard configurations (Cloudflare, Akamai, etc.)
+        - decide whether subdomain enumeration will produce real subdomains
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)

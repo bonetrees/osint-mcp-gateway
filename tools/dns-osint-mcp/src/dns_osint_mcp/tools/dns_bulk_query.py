@@ -85,15 +85,26 @@ async def dns_bulk_query(  # pylint: disable=too-many-arguments,too-many-positio
         Field(description="Maximum concurrent queries (1-50)."),
     ] = 10,
 ) -> dict:
-    """Query DNS records for multiple domains concurrently.
+    """Bulk DNS query — look up the same record type across many domains at once, concurrently.
 
-    Use this tool to look up the same record type across many domains at once.
-    Each domain is queried independently — failures don't affect other domains.
+    Use this when you have a list of domains and want the same record type
+    (A, AAAA, MX, TXT, NS, SOA, CNAME, CAA, SRV, PTR) for all of them.
+    Each domain is queried independently — one failure doesn't affect the
+    rest of the batch.
+
+    Common phrasings this answers:
+    - "look up DNS for many domains in bulk"
+    - "bulk DNS lookup / batch DNS query for a list of domains"
+    - "resolve A records for many subdomains"
+    - "check MX / TXT records across many domains"
+
+    For a single domain, use dns_query. For all record types on one domain,
+    use dns_query_all.
 
     Examples:
-        - Check A records for a list of subdomains
-        - Verify MX records across multiple related domains
-        - Bulk TXT record audit for SPF/DKIM compliance
+        - resolve A records for a list of subdomains during recon
+        - verify MX records across multiple related domains
+        - bulk TXT record audit for SPF / DKIM / DMARC compliance
     """
     client = get_client(ctx)
     resolver_id = derive_resolver_id(nameserver, resolver_type)
