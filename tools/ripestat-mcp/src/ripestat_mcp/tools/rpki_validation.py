@@ -54,14 +54,21 @@ async def rpki_validation(
     resource: ResourceStr,
     prefix: PrefixStr | None = None,
 ) -> dict:
-    """Validate a prefix-ASN pair against RPKI ROAs.
+    """Validate a prefix-ASN pair against RPKI ROAs — is this AS authorized to announce this prefix?
 
-    Checks whether an ASN is authorized to announce a prefix per
-    RPKI Route Origin Authorizations. Returns up to 20 matching ROAs.
+    Checks whether an ASN / autonomous system is authorized to announce
+    a CIDR prefix according to RPKI Route Origin Authorizations (ROAs).
+    The canonical hijack-detection check.
+
+    Common phrasings this answers:
+    - "is this AS authorized to announce this prefix"
+    - "RPKI validation for a prefix-ASN pair"
+    - "is this BGP route a hijack"
+    - "ROA validity for a prefix"
 
     Status values:
         - "valid" — ROA exists and matches
-        - "invalid" — ROA exists but doesn't match (red flag)
+        - "invalid" — ROA exists but doesn't match (red flag, possible hijack)
         - "unknown" — no ROA found
 
     Examples:

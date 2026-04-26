@@ -60,11 +60,18 @@ def _curate_asn_neighbours(raw: dict) -> dict:
     tags={"ripestat", "bgp"},
 )
 async def asn_neighbours(ctx: Context, resource: ASNStr) -> dict:
-    """Find an ASN's BGP neighbours (upstream and downstream peers).
+    """Find an AS's BGP neighbours / neighbouring ASNs (upstream and downstream peers).
 
-    Returns total counts and the top 20 neighbours per direction sorted
-    by peering power. Use to map an organization's transit and peering
-    relationships.
+    Returns the total counts and the top 20 neighbouring autonomous
+    systems per direction, sorted by peering power. Use to map an
+    organization's transit and peering relationships in BGP.
+
+    Common phrasings this answers:
+    - "neighbouring ASNs in BGP" / "BGP neighbours of an AS"
+    - "ASN neighbours" / "neighbouring autonomous systems"
+    - "upstream and downstream peers for an ASN"
+    - "transit providers / customers for an AS"
+    - "BGP peering relationships for an ASN"
 
     - Left neighbours = upstream providers / transit
     - Right neighbours = downstream customers
