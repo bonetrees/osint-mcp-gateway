@@ -8,13 +8,17 @@ asserts against the v0.2.0 acceptance targets.
 Runs against the gateway HTTP endpoint at $OSINT_GATEWAY_URL (default
 http://localhost:9000/mcp). Skips when the gateway isn't reachable —
 this is a tuning aid, not a unit test, and the live catalog is needed
-for meaningful results.
+for meaningful results. In CI, this only acts as a regression gate
+when the live gateway is running and reachable at the configured URL;
+otherwise the entire module is skipped (silently passing). Tracking
+issue #65 covers wiring this into a CI lane that brings the gateway
+up first.
 
 Usage:
     # Iterate during description enrichment (verbose, capture-disabled)
     poetry run pytest tests/test_bm25_corpus.py -v -s
 
-    # CI gate
+    # Regression check, assuming the live gateway is started and reachable
     poetry run pytest tests/test_bm25_corpus.py
 """
 

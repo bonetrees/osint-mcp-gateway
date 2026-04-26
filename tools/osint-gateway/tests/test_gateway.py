@@ -161,7 +161,9 @@ class TestComposition:
         assert "dns_query" in names
         assert "vt_file_report" in names
 
-    async def test_tool_count_matches_backends(self, composition_client) -> None:
+    async def test_bm25_hides_proxied_tools_from_list_tools(
+        self, composition_client
+    ) -> None:
         # Under BM25, list_tools() returns the synthetic pair plus pinned
         # local tools — never the namespaced backend tools.
         tools = await composition_client.list_tools()

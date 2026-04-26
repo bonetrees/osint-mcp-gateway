@@ -36,12 +36,12 @@ def _curate_network_info(raw: dict, resource: str) -> dict:
     tags={"ripestat", "network"},
 )
 async def network_info(ctx: Context, resource: ResourceStr) -> dict:
-    """Find the containing prefix and originating AS for an IP or prefix.
+    """Find the containing prefix and originating ASNs for an IP or prefix.
 
-    Identifies which network and which autonomous system owns or
-    announces an IP address (or prefix) in the global routing table.
-    Returns the most-specific announced prefix and the ASN(s)
-    originating it.
+    Identifies which network and which autonomous system(s) own or
+    announce an IP address (or prefix) in the global routing table.
+    Returns the most-specific announced prefix and the list of
+    originating ASNs.
 
     Common phrasings this answers:
     - "what AS announces this prefix"

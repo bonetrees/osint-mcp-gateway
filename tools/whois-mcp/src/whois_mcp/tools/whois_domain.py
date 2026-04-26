@@ -96,28 +96,30 @@ async def whois_domain(
         Field(description="Domain name to look up (e.g. example.com)."),
     ],
 ) -> dict:
-    """Domain WHOIS / registration lookup via RDAP — registrant, dates, nameservers, privacy.
+    """Domain WHOIS / registration lookup via RDAP.
 
     Use this to find who registered a domain (the registrant), when it
-    was registered and when it expires, its registrar, nameservers, and
-    whether WHOIS privacy / proxy redaction is in effect.
+    was registered and when it expires, its TLD registry, nameservers,
+    and whether WHOIS privacy / proxy redaction is in effect.
 
     Common phrasings this answers:
     - "who registered this domain" / "who owns this domain"
     - "domain registration data / record"
     - "WHOIS lookup for a domain" / "RDAP lookup for a domain"
-    - "registrar / registrant for a domain"
+    - "registrant for a domain" / "abuse contact for a domain"
     - "when does this domain expire"
     - "is this domain behind WHOIS privacy"
 
     Examples:
-        - "who owns example.com" -> registrant and registrar
+        - "who owns example.com" -> registrant and registry
         - "when does suspicious-site.net expire" -> expiration date
         - "is this domain behind WHOIS privacy" -> privacy_redacted field
 
     Tips:
         - provide a bare domain (example.com), not a URL
         - if you have an IP instead, use the IP lookup tool
+        - the response returns the TLD registry (e.g. VeriSign for .com),
+          not the registrar (the company the domain was bought through)
         - pivot to the IP lookup with resolved addresses for network ownership
     """
     client = get_client(ctx)
