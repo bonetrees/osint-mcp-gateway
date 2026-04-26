@@ -6,7 +6,7 @@ and that unreachable backends are silently excluded from tool listings.
 
 import json
 from contextlib import asynccontextmanager
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import httpx
 import pytest_asyncio
@@ -14,6 +14,7 @@ from fastmcp import Client, FastMCP
 
 import osint_gateway.gateway as _gateway_mod
 import osint_gateway.tools  # noqa: F401  # side-effect: registers local tools
+from osint_gateway.backends import BACKENDS, LOCAL_TOOL_COUNT
 from osint_gateway.gateway import gateway
 
 
@@ -90,9 +91,9 @@ async def _run_with_monitor(handler):
 async def composition_client():
     """Fresh test gateway with 3 mock backends mounted."""
     test_gw = FastMCP("Test Gateway")
-    test_gw.mount(create_mock_backend("Shodan", "host_lookup"), prefix="shodan")
-    test_gw.mount(create_mock_backend("DNS OSINT", "query"), prefix="dns")
-    test_gw.mount(create_mock_backend("VirusTotal", "file_report"), prefix="vt")
+    test_gw.mount(create_mock_backend("Shodan", "host_lookup"), namespace="shodan")
+    test_gw.mount(create_mock_backend("DNS OSINT", "query"), namespace="dns")
+    test_gw.mount(create_mock_backend("VirusTotal", "file_report"), namespace="vt")
     async with Client(test_gw) as client:
         yield client
 
@@ -200,7 +201,7 @@ class TestListBackends:
                 "display_name",
                 "description",
                 "status",
-                "tools",
+                "tool_count",
             }
 
     async def test_backend_count(self, gateway_client) -> None:
@@ -208,29 +209,20 @@ class TestListBackends:
         data = json.loads(result.content[0].text)
         assert data["backend_count"] == 6
 
-    async def test_tools_filtered_by_prefix(self, gateway_client) -> None:
-        # Get real Tool objects so FastMCP's call_tool dispatch works
-        real_tools = await gateway.get_tools()
-        mock_tools = dict(real_tools)
-        # Add fake backend tools — only keys matter for filtering
-        for name in (
-            "shodan_host_lookup",
-            "shodan_search",
-            "dns_query",
-            "vt_file_report",
-        ):
-            mock_tools[name] = MagicMock(enabled=True)
-        mock_get_tools = AsyncMock(return_value=mock_tools)
-        with patch.object(gateway, "get_tools", mock_get_tools):
-            result = await gateway_client.call_tool("list_backends", {})
+    async def test_tool_count_from_config(self, gateway_client) -> None:
+        """tool_count comes from BACKENDS, not introspection.
+
+        Counts are pinned in config and updated alongside descriptions when
+        a backend ships a new tool. total_tools sums those plus LOCAL_TOOL_COUNT.
+        """
+        result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
-        assert data["backends"]["shodan"]["tools"] == [
-            "shodan_host_lookup",
-            "shodan_search",
-        ]
-        assert data["backends"]["dns"]["tools"] == ["dns_query"]
-        assert data["backends"]["vt"]["tools"] == ["vt_file_report"]
-        assert data["total_tools"] == 4
+        for key, config in BACKENDS.items():
+            assert data["backends"][key]["tool_count"] == config["tool_count"]
+        expected_total = (
+            sum(b["tool_count"] for b in BACKENDS.values()) + LOCAL_TOOL_COUNT
+        )
+        assert data["total_tools"] == expected_total
 
 
 # ── Category B: Unreachable Backend Tests ────────────────────────────
@@ -252,14 +244,29 @@ class TestGetToolsUnreachable:
         assert "list_backends" in names
         assert "gateway_status" in names
 
-    async def test_list_backends_with_unreachable_shows_zero_backend_tools(
+    async def test_list_backends_with_unreachable_shows_correct_status(
         self, gateway_client
     ) -> None:
+        """Unreachable backends show status=down but tool_count from config.
+
+        Post-redesign: tool_count reflects what backends offer when healthy,
+        not what's reachable right now. status is the canonical reachability
+        signal. The mock health handler returns 200 in this fixture, so all
+        backends report status=up despite the proxy MCP handshake being
+        unreachable.
+        """
         result = await gateway_client.call_tool("list_backends", {})
         data = json.loads(result.content[0].text)
-        assert data["total_tools"] == 0
-        # All 6 backends still listed with health status
+        # total_tools comes from config, not introspection — unchanged regardless
+        # of which backends respond to the MCP handshake
+        expected_total = (
+            sum(b["tool_count"] for b in BACKENDS.values()) + LOCAL_TOOL_COUNT
+        )
+        assert data["total_tools"] == expected_total
+        # All 6 backends still listed; status reflects health monitor state
         assert len(data["backends"]) == 6
         for key in ("shodan", "dns", "vt", "whois", "ripestat", "otx"):
-            assert data["backends"][key]["status"] == "up"
-            assert data["backends"][key]["tools"] == []
+            backend = data["backends"][key]
+            assert backend["status"] == "up"
+            assert "tool_count" in backend
+            assert "tools" not in backend  # field removed in v0.2.0
