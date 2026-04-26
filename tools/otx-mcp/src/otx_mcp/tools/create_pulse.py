@@ -104,9 +104,19 @@ async def create_pulse(  # pylint: disable=too-many-arguments,too-many-positiona
         ),
     ] = True,
 ) -> dict:
-    """Create a new OTX pulse to document threat findings.
+    """Create a new OTX pulse — author a new threat intel report on AlienVault OTX.
 
-    This is the only write operation — all other OTX tools are read-only.
+    Use this to publish a new threat intelligence report (pulse) to OTX
+    documenting a malware family, threat actor, campaign, or incident.
+    This is the only write operation in the OTX backend — all other
+    OTX tools are read-only.
+
+    Common phrasings this answers:
+    - "create a new threat report on OTX"
+    - "publish an OTX pulse"
+    - "author a threat intel report"
+    - "submit IOCs to OTX as a pulse"
+
     Check your existing pulses first to avoid duplicates.
 
     Indicator types for creation accept a broader set than indicator

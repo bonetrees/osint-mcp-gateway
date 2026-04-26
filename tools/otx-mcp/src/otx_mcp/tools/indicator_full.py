@@ -83,23 +83,38 @@ async def indicator_full(
         ),
     ],
 ) -> dict:
-    """Get everything OTX knows about an indicator — all sections combined.
+    """Full OTX threat intelligence report on an indicator — pulses, intel reports, malware, geo, and more.
 
-    Returns ALL sections for the indicator. List fields are capped
-    (url_list: 50, passive_dns: 50, malware: 20) to manage response size.
-    Use ``indicator_section`` to retrieve a specific section only.
+    Returns everything AlienVault OTX knows about an indicator (an IP,
+    domain, hostname, URL, file hash, or CVE) — all sections combined.
+    Use this when you have an indicator and want the complete community
+    threat intelligence picture: which threat intel reports / pulses
+    mention it, malware seen on or referencing it, passive DNS, URLs
+    associated with it, and reputation / geolocation.
+
+    Common phrasings this answers:
+    - "intel reports mentioning a domain / IP / hash"
+    - "threat intel reports / threat reports about an indicator"
+    - "AlienVault OTX report on an IP / domain / hash"
+    - "OTX pulses mentioning an indicator"
+    - "is this indicator known to OTX threat intel"
+    - "everything OTX knows about an indicator"
+
+    List fields are capped (url_list: 50, passive_dns: 50, malware: 20)
+    to manage response size. Use ``indicator_section`` to retrieve only
+    a specific section.
 
     Available sections depend on indicator type:
-    - IPv4/IPv6: general, reputation, geo, malware, url_list, passive_dns
-    - domain/hostname: general, geo, malware, url_list, passive_dns
+    - IPv4 / IPv6: general, reputation, geo, malware, url_list, passive_dns
+    - domain / hostname: general, geo, malware, url_list, passive_dns
     - URL: general, url_list
     - FileHash-*: general, analysis
     - CVE: general
 
-    The ``general`` section includes pulse references showing which threat
-    pulses mention this indicator. For file hashes, the ``analysis`` section
-    contains Cuckoo sandbox results. ``reputation`` is only available for
-    IPv4 and IPv6.
+    The ``general`` section includes pulse references — these are the
+    community threat intel reports (pulses) that mention this indicator.
+    For file hashes, the ``analysis`` section contains Cuckoo sandbox
+    results. ``reputation`` is only available for IPv4 and IPv6.
 
     Examples:
         indicator_type="IPv4", indicator="8.8.8.8"

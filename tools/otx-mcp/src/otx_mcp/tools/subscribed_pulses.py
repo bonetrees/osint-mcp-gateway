@@ -83,12 +83,18 @@ async def subscribed_pulses(
         ),
     ] = 20,
 ) -> dict:
-    """Pull the user's OTX subscription feed.
+    """List OTX pulses I subscribe to — the user's OTX subscription feed.
 
-    Returns pulses from subscribed authors and groups. Use
-    ``modified_since`` to get only recently updated threat intel
-    (e.g., last 24 hours). Capped to first page to avoid downloading
-    thousands of pulses.
+    Returns pulses from subscribed authors and groups — the threat intel
+    reports flowing into the user's feed. Use ``modified_since`` to get
+    only recently updated threat intel (e.g., last 24 hours). Capped to
+    first page to avoid downloading thousands of pulses.
+
+    Common phrasings this answers:
+    - "list OTX pulses I subscribe to"
+    - "OTX subscription feed"
+    - "recent threat intel from my OTX subscriptions"
+    - "what's new in my OTX subscriptions"
 
     Use the pulse ID from results to get full metadata or extract IOCs.
 
