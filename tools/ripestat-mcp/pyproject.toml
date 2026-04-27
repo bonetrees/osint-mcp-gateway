@@ -1,6 +1,6 @@
 [project]
 name = "ripestat-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "MCP server for RIPEstat BGP routing intelligence, prefix analysis, and RPKI validation"
 authors = [
     {name = "bonetrees"}
