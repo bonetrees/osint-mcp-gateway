@@ -61,7 +61,7 @@ src/osint_gateway/
 ├── __main__.py            # CLI entrypoint (transport, host, port, health-interval)
 └── tools/
     ├── __init__.py        # Imports local tools (triggers registration)
-    ├── list_backends.py   # Introspection: backends + tools overview
+    ├── list_backends.py   # Introspection: backend topology, health, and tool counts (use `search_tools` for tool-level discovery)
     └── gateway_status.py  # Diagnostics: per-backend health state
 ```
 
