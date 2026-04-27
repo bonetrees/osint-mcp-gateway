@@ -76,7 +76,7 @@ license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
-    "fastmcp>=2.14.5,<3.0.0",
+    "fastmcp>=3.2.4,<4.0.0",
     "httpx>=0.28.0,<1.0.0",
 ]
 

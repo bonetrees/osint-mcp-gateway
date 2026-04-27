@@ -39,7 +39,7 @@ Each server has its own `CLAUDE.md` with server-specific commands, architecture 
 | WHOIS | `whois_mcp` | v0.1.1 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.1 — complete, 273 tests | 22 | 9106 | None |
 | OTX | `otx_mcp` | v0.1.1 — complete, 159 tests | 8 | 9107 | `OTX_API_KEY` |
-| **Gateway** | `osint_gateway` | v0.2.0 — BM25 tool search, 47 tests + corpus | 4 visible (`search_tools`, `call_tool`, `list_backends`, `gateway_status`) over 53-tool catalog (2 local + 51 proxied) | 9000 | None |
+| **Gateway** | `osint_gateway` | v0.2.0 — BM25 tool search, 47 tests (44 unit + 3 BM25 corpus) | 4 visible (`search_tools`, `call_tool`, `list_backends`, `gateway_status`) over 53-tool catalog (2 local + 51 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
@@ -66,7 +66,7 @@ The OSINT Gateway exposes backend tools through FastMCP's `BM25SearchTransform` 
 
 **Convention for backend tool docstrings:** include linguistic variants (singular/plural, present/past) and OSINT synonyms (PTR/reverse DNS, CIDR/prefix, ASN/autonomous system, pulse/threat report, etc.) explicitly. Don't rely on stemming or LLM phrasing to bridge the gap. The full template guidance with examples lives in `docs/MCP_SERVER_TEMPLATE.md` "Description Enrichment for BM25 Discovery".
 
-**Regression test:** the gateway's BM25 query corpus at `tools/osint-gateway/tests/data/bm25_query_corpus.yaml` is the canonical regression test for description quality. After changing tool descriptions, restart the gateway container and re-run the corpus tests (current targets: top-3 ≥ 90%, top-1 ≥ 70%; v0.2.0 ships at 100% / 97.8% over 46 queries). The BM25 index rebuilds on the next search after a catalog change.
+**Regression test:** the gateway's BM25 query corpus at `tools/osint-gateway/tests/data/bm25_query_corpus.yaml` is the canonical regression test for description quality. After changing tool descriptions, restart the gateway container so its proxies re-fetch the upstream catalog (`docker compose restart osint-gateway`); the BM25 index then rebuilds on the next search. Re-run the corpus tests against the running gateway (current targets: top-3 ≥ 90%, top-1 ≥ 70%; v0.2.0 ships at 100% / 97.8% over 46 queries).
 
 ### Environment and Config
 

@@ -24,7 +24,7 @@ Every MCP server in this project is a self-contained, independently deployable s
 
 ## Transport
 
-**Default to streamable-http.** This is the recommended HTTP transport for FastMCP 2.x and is compatible with Cloud Run, Docker, mcp-remote bridges, and direct client connections.
+**Default to streamable-http.** This is the recommended HTTP transport for FastMCP and is compatible with Cloud Run, Docker, mcp-remote bridges, and direct client connections.
 
 Support all three transports through a CLI flag:
 
@@ -96,7 +96,7 @@ license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
-    "fastmcp>=2.14.5,<3.0.0",
+    "fastmcp>=3.2.4,<4.0.0",
     "httpx>=0.28.0,<1.0.0",
     "python-dotenv>=1.0.0,<2.0.0",
 ]

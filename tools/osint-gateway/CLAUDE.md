@@ -40,10 +40,10 @@ src/osint_gateway/
 1. `FastMCP("OSINT Gateway", ...)` is constructed with a `BM25SearchTransform` and a `gateway_lifespan` that runs the HealthMonitor.
 2. The constructor passes `transforms=[BM25SearchTransform(max_results=8, always_visible=["list_backends", "gateway_status"])]`.
 3. The module-level mount loop calls `create_proxy(url)` + `gateway.mount(proxy, namespace=key)` for each backend. `create_proxy()` is lazy — no connection at mount time, so down backends don't crash the gateway.
-4. `BM25SearchTransform` builds its index lazily on first search and rebuilds it automatically when the catalog changes.
+4. `BM25SearchTransform` builds its index lazily on the first search after gateway startup. For upstream backend changes (e.g. backend tool descriptions edited), restart the gateway so the proxies re-fetch the catalog; the index then rebuilds on the next search. See the "Stale BM25 index after backend rebuild" gotcha for the operational flow.
 5. `/health` is registered via `@gateway.custom_route("/health")` for Docker HEALTHCHECK and orchestrator probes.
 6. The HealthMonitor runs on its own task during the lifespan; tools access it via `get_health_monitor(ctx)`.
-7. `BM25SearchTransform` replaces the full tool catalog with two synthetic tools (`search_tools`, `call_tool`). `list_backends` and `gateway_status` are pinned as always-visible. The 51 backend tools are hidden from `list_tools()` but remain fully callable — both via the `call_tool` proxy (Path A) and directly by name (Path B).
+7. `BM25SearchTransform` replaces the full tool catalog with two synthetic tools (`search_tools`, `call_tool`). `list_backends` and `gateway_status` are pinned as always-visible. The 51 backend tools are hidden from `list_tools()` but remain fully callable — both via the `call_tool` proxy (Path A: `search_tools` → `call_tool`) and directly by name (Path B: a known tool name skips the proxy and is invoked directly). Both paths run through the same registration/auth pipeline; the transform controls discovery, not access.
 8. `list_backends` returns topology + health + tool counts (no per-backend tool name lists). Counts are hardcoded in `BACKENDS` in `backends.py` and updated when backends ship new tools. Discovery happens via `search_tools`.
 
 ## Key Patterns
@@ -77,6 +77,8 @@ src/osint_gateway/
 - `configure(host, port, health_interval)` sets `run_kwargs` and `_health_interval` before `run()`
 
 ### Tool Discovery (BM25)
+
+> **Naming note:** docs in this repo refer to the catalog enumeration both as `tools/list` (the MCP JSON-RPC method name, used in protocol-level prose like the project root `CLAUDE.md` and `MCP_SERVER_TEMPLATE.md`) and as `list_tools()` (the FastMCP Python API, used in this file and other code-adjacent prose). They mean the same thing — the call clients make to enumerate the tool catalog.
 
 - `BM25SearchTransform` (FastMCP 3.2.4+) indexes proxied tool **names**, **descriptions**, and **parameter names/descriptions**. Tool tags are NOT indexed — they're useful for `Visibility` transforms but invisible to BM25.
 - Tokenizer is lowercase + alphanumeric split + filter ≤1-char tokens; **no stemming**, no synonym expansion. Authoritative reference: `fastmcp/server/transforms/search/bm25.py`.
