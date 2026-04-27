@@ -42,7 +42,7 @@ src/dns_osint_mcp/
 - **Pydantic Annotated types.** `DomainStr`, `IPv4Str`, `RecordTypeStr`, `ResolverTypeStr`, `ClampedWorkers`, `ClampedTestCount`, `DomainList`, `IPList`. FastMCP validates before tool entry.
 - **Errors raise ToolError.** Client raises `DNSQueryError`. Tools catch and raise `ToolError` for tool-level failures. Tools never return top-level `{"error": ...}` payloads instead of raising `ToolError`.
 - **Curated responses.** Data + compact signal flags (`is_consistent`, `has_wildcard`, `cdn_pattern_detected`). No OSINT narrative.
-- **Tool naming.** Each `@mcp.tool()` decorator has an explicit `name=` parameter (e.g. `name="query"`). Python function names stay prefixed (`dns_query`) for code clarity. The gateway adds a `dns_` namespace via `mount(proxy, namespace="dns")`.
+- **Tool naming.** Each `@mcp.tool()` decorator has an explicit `name=` parameter (e.g. `name="query"`). Python function names stay prefixed (`dns_query`) for code clarity. The gateway mounts this server with `mount(proxy, namespace="dns")` — the namespace value is `dns` and the resulting tool-name prefix is `dns_`.
 - **Bulk input caps + per-item errors.** `DomainList` and `IPList` capped at 500 entries. Individual items validated per-entry in tool body. Within successful bulk responses, individual results may include an `error` field (partial success, e.g. `error_type: "VALIDATION"` for bad entries), which is distinct from tool-level failures handled via `ToolError`.
 
 ## Adding a Tool

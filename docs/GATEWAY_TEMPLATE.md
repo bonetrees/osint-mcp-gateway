@@ -116,19 +116,26 @@ BACKENDS: dict[str, dict] = {
         "url": os.getenv("SHODAN_MCP_URL", "http://shodan:8000/mcp"),
         "display_name": "Shodan",
         "description": "Internet-connected device search and host reconnaissance",
+        "tool_count": 4,
     },
     "dns": {
         "url": os.getenv("DNS_MCP_URL", "http://dns-osint:8000/mcp"),
         "display_name": "DNS OSINT",
         "description": "DNS record queries, propagation checks, and bulk lookups",
+        "tool_count": 7,
     },
 }
+
+# Local tools registered directly on the gateway (list_backends, gateway_status).
+# Counted in total_tools to reflect the gateway's full capability surface.
+LOCAL_TOOL_COUNT = 2
 ```
 
 **Backend dict fields:**
 - `url` — streamable-http MCP endpoint, configurable via env var. Defaults use docker-compose service names and internal port 8000.
 - `display_name` — human-readable name for tool responses and logging.
 - `description` — one-line capability summary, surfaced by the `list_backends` tool.
+- `tool_count` — authoritative count of tools the backend exposes when healthy. Maintained alongside the `display_name`/`description` (same maintenance moment when a backend ships a new tool). The `list_backends` tool reads this value directly rather than introspecting the FastMCP catalog (in 3.x `get_tools()` is removed and `list_tools()` is filtered by `BM25SearchTransform`). `total_tools` is computed as `sum(tool_count) + LOCAL_TOOL_COUNT`.
 
 **URL configuration:** Each backend URL has an env var override with a docker-compose default. Zero-config for `docker compose up` — containers communicate on internal ports using service names. Override per-environment for production (different hostnames, load balancers, service mesh).
 
