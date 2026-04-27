@@ -93,12 +93,12 @@ tests/
   catches both `TimeoutError` (from `anyio.fail_after`) and `httpx.TimeoutException` (httpx raises
   `ReadTimeout`, not built-in `TimeoutError`). `_curate_prefix(rdap_result, ripestat_result)` takes
   two args; the tool function handles exceptions before calling the curator.
-- **Lifespan and `get_client()`.** Same pattern as all servers: lifespan yields
-  `{"client": WhoisClient}`, `get_client(ctx)` extracts from
-  `ctx.request_context.lifespan_context["client"]`. All private access isolated in `get_client()`.
+- **Lifespan and `get_client()`.** Same pattern as all servers: lifespan yields `{"client": WhoisClient}`,
+  `get_client(ctx)` extracts from `ctx.request_context.lifespan_context["client"]`. All private
+  access isolated in `get_client()`.
 - **Tool naming.** Python function names keep the `whois_` prefix for internal clarity (e.g.
   `whois_domain`). MCP-facing names are the short forms without the prefix: `domain`, `ip`, `asn`,
-  `prefix` (set via explicit `name=` in `@mcp.tool()`). The gateway mounts with `prefix="whois"`,
+  `prefix` (set via explicit `name=` in `@mcp.tool()`). The gateway mounts with `namespace="whois"`,
   producing the final tool names `whois_domain`, `whois_ip`, `whois_asn`, `whois_prefix`. This
   matches the pattern used by all other servers in the stack.
 - **Tool tags.** Each tool gets the service name `"whois"` plus entity/capability descriptors:
@@ -108,7 +108,8 @@ tests/
   - `whois_prefix` → `tags={"whois", "prefix", "routing", "bgp"}`
 - **All tools are `readOnlyHint=True`, `openWorldHint=True`.** No write operations in this server.
 - **`WhoisClient.timeout` property.** Read-only property exposing `_timeout` — used in tool error
-  messages to include the current timeout value. Avoids protected-access lint warnings in tool modules.
+  messages to include the current timeout value. Avoids protected-access lint warnings in tool
+  modules.
 - **Errors raise `ToolError`.** Catch specific whoisit exceptions (see Known Issues), re-raise as
   `fastmcp.exceptions.ToolError`. Never return `{"error": ...}` dicts. Also catch `TimeoutError`
   from `anyio.fail_after()` and raise `ToolError` with the timeout value in the message.

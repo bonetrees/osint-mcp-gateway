@@ -1,6 +1,6 @@
 # OSINT Gateway
 
-MCP gateway that aggregates Shodan, DNS OSINT, and VirusTotal backend servers into a single endpoint. Claude connects to one gateway instead of three separate servers. The gateway proxies all backend tools with namespace prefixes, monitors backend health in the background, and exposes two local tools for introspection and diagnostics.
+MCP gateway that aggregates six OSINT backend servers (Shodan, DNS OSINT, VirusTotal, WHOIS, RIPEStat, OTX) into a single endpoint. Claude connects to one gateway and discovers tools by intent via BM25 search instead of receiving the full 53-tool catalog upfront. The gateway proxies backend tools under namespace prefixes (`shodan_*`, `dns_*`, etc.), monitors backend health in the background, and exposes two local tools for introspection and diagnostics.
 
 ## Quick Start
 
@@ -16,7 +16,7 @@ docker compose up --build
 curl http://localhost:9000/health
 ```
 
-The gateway is available at `http://localhost:9000/mcp` with all 19 tools.
+The gateway is available at `http://localhost:9000/mcp`. Clients see four tools — `search_tools`, `call_tool`, `list_backends`, `gateway_status` — and discover the full 53-tool catalog (51 proxied across 6 backends + 2 local) via search.
 
 ### Claude Desktop
 
@@ -37,7 +37,7 @@ With the gateway running via Docker Compose, add to `claude_desktop_config.json`
 }
 ```
 
-`mcp-remote` bridges stdio (Claude Desktop) to streamable-http (gateway). All 19 tools appear as a single server.
+`mcp-remote` bridges stdio (Claude Desktop) to streamable-http (gateway). The four visible tools appear; backend tools are discovered through `search_tools` and invoked via `call_tool`.
 
 ### Local Development
 
@@ -60,22 +60,25 @@ src/osint_gateway/
 ├── gateway.py             # FastMCP instance + composition + lifespan
 ├── __main__.py            # CLI entrypoint (transport, host, port, health-interval)
 └── tools/
-    ├── __init__.py         # Imports local tools (triggers registration)
-    ├── list_backends.py    # Introspection: backends + tools overview
-    └── gateway_status.py   # Diagnostics: per-backend health state
+    ├── __init__.py        # Imports local tools (triggers registration)
+    ├── list_backends.py   # Introspection: backends + tools overview
+    └── gateway_status.py  # Diagnostics: per-backend health state
 ```
 
-The gateway uses `FastMCP.as_proxy()` + `mount()` to proxy each backend with a namespace prefix. Proxy connections are lazy — down backends don't crash the gateway at startup.
+The gateway uses `create_proxy()` + `mount(namespace=...)` to proxy each backend, and `BM25SearchTransform` to expose the catalog via search. Proxy connections are lazy — down backends don't crash the gateway at startup. The BM25 index builds on first search and rebuilds automatically when the catalog changes.
 
 A `HealthMonitor` runs in the background (default: 60s interval), checking each backend's `/health` endpoint. Health state is exposed through the `gateway_status` local tool.
 
 ## Configuration
 
 | Environment Variable | Default | Description |
-|---------------------|---------|-------------|
+|----------------------|---------|-------------|
 | `SHODAN_MCP_URL` | `http://shodan:8000/mcp` | Shodan backend MCP endpoint |
 | `DNS_MCP_URL` | `http://dns-osint:8000/mcp` | DNS OSINT backend MCP endpoint |
 | `VT_MCP_URL` | `http://virustotal:8000/mcp` | VirusTotal backend MCP endpoint |
+| `WHOIS_MCP_URL` | `http://whois:8000/mcp` | WHOIS backend MCP endpoint |
+| `RIPESTAT_MCP_URL` | `http://ripestat:8000/mcp` | RIPEStat backend MCP endpoint |
+| `OTX_MCP_URL` | `http://otx:8000/mcp` | AlienVault OTX backend MCP endpoint |
 | `GATEWAY_LOG_LEVEL` | `INFO` | Log level (DEBUG, INFO, WARNING, ERROR) |
 
 ### CLI Flags
@@ -89,46 +92,20 @@ A `HealthMonitor` runs in the background (default: 60s interval), checking each 
 
 ## Tool Inventory
 
-19 tools total: 2 local + 17 proxied from 3 backends.
+53 tools total: 2 local + 51 proxied from 6 backends (Shodan 4, DNS OSINT 7, VirusTotal 6, WHOIS 4, RIPEStat 22, OTX 8).
+
+**How clients reach these tools.** With BM25 active, the MCP-visible surface is just `search_tools`, `call_tool`, `list_backends`, and `gateway_status`. Backend tools are discovered via `search_tools(query="...")` and invoked via `call_tool(name="shodan_host_lookup", arguments={...})`. They can also be called directly by namespaced name — the transform controls discovery, not access.
+
+For the live, authoritative catalog with descriptions, call `list_backends` (returns per-backend `tool_count` and health) or use `search_tools` directly. Per-backend tool definitions live in each backend's source under `tools/{backend}-mcp/src/`.
 
 ### Local Tools
 
 | Tool | Description |
 |------|-------------|
-| `list_backends` | List all backends with their tools and health status |
+| `list_backends` | Backend topology + per-backend `tool_count` (from config) + health status |
 | `gateway_status` | Per-backend health diagnostics (status, last check, errors) |
-
-### Shodan (prefix: `shodan_`)
-
-| Tool | Description |
-|------|-------------|
-| `shodan_host_lookup` | IP address reconnaissance — open ports, services, vulns |
-| `shodan_search` | Search Shodan for internet-connected devices |
-| `shodan_count` | Count matching results without consuming query credits |
-| `shodan_info` | API plan info and query credits remaining |
-
-### DNS OSINT (prefix: `dns_`)
-
-| Tool | Description |
-|------|-------------|
-| `dns_query` | Single DNS record type lookup |
-| `dns_reverse_lookup` | PTR record lookup for an IP address |
-| `dns_query_all` | All record types for a domain concurrently |
-| `dns_bulk_query` | Concurrent DNS queries for multiple domains |
-| `dns_bulk_reverse_lookup` | Concurrent PTR lookups for multiple IPs |
-| `dns_propagation_check` | DNS consistency across multiple resolvers |
-| `dns_wildcard_check` | Wildcard DNS detection via random subdomain probing |
-
-### VirusTotal (prefix: `vt_`)
-
-| Tool | Description |
-|------|-------------|
-| `vt_domain_report` | Domain threat intelligence and analysis |
-| `vt_file_report` | File hash threat intelligence and AV detections |
-| `vt_ip_report` | IP address threat intelligence and reputation |
-| `vt_url_report` | URL threat intelligence and analysis |
-| `vt_url_scan` | Submit a URL for scanning |
-| `vt_search` | Search VirusTotal intelligence database |
+| `search_tools` | (synthetic) BM25 search across the full backend catalog |
+| `call_tool` | (synthetic) Invoke any backend tool by namespaced name |
 
 ## Development
 
@@ -168,5 +145,8 @@ docker run -p 9000:8000 \
   -e SHODAN_MCP_URL=http://host.docker.internal:9102/mcp \
   -e DNS_MCP_URL=http://host.docker.internal:9104/mcp \
   -e VT_MCP_URL=http://host.docker.internal:9103/mcp \
+  -e WHOIS_MCP_URL=http://host.docker.internal:9105/mcp \
+  -e RIPESTAT_MCP_URL=http://host.docker.internal:9106/mcp \
+  -e OTX_MCP_URL=http://host.docker.internal:9107/mcp \
   osint-gateway
 ```
