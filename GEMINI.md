@@ -105,9 +105,10 @@ When auditing a specific phase, audit against the phase definition in that serve
 4. **Tool Integration:** Test the full MCP pipeline using `fastmcp.Client(mcp)` with `get_client` patched via `pkgutil.iter_modules()` auto-discovery in `conftest.py`.
 
 ## 5. Gateway Composition
+
 *(Source: OSINT Gateway PRD and implementation)*
 
-The `osint-gateway` aggregates backend servers using `gateway.mount(FastMCP.as_proxy(url), prefix=name)`. Use `HealthMonitor` in the gateway lifespan. Gateway backend keys: `shodan`, `dns`, `vt`, `whois`, `ripestat`, `otx`.
+The `osint-gateway` aggregates backend servers using `gateway.mount(create_proxy(url), namespace=name)` and exposes the catalog via `BM25SearchTransform` (clients use `search_tools` + `call_tool` for discovery). Use `HealthMonitor` in the gateway lifespan. Gateway backend keys: `shodan`, `dns`, `vt`, `whois`, `ripestat`, `otx`. Tool descriptions are search-indexed — when researching a backend's API for a PRD, include linguistic variants and OSINT synonyms (e.g., PTR/reverse DNS, CIDR/prefix) in the proposed docstrings.
 
 ## 6. Audit Guide: What to Check
 
@@ -117,6 +118,7 @@ When reviewing implementations, focus on compliance with the server's PRD and th
 - **Recommendation** — improvement opportunity based on emerging practices, glossary alignment, or patterns from other servers. Clearly label as non-blocking.
 
 ### Compliance items (audit against canonical docs):
+
 - Lifespan-managed clients, not module-level initialization
 - `_curate_*()` on every tool — no raw API responses returned
 - Pydantic `Annotated` types for input validation — no manual `if not ip:` checks

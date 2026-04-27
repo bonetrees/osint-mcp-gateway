@@ -76,7 +76,7 @@ license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
-    "fastmcp>=2.14.5,<3.0.0",
+    "fastmcp>=3.2.4,<4.0.0",
     "httpx>=0.28.0,<1.0.0",
 ]
 
@@ -116,19 +116,26 @@ BACKENDS: dict[str, dict] = {
         "url": os.getenv("SHODAN_MCP_URL", "http://shodan:8000/mcp"),
         "display_name": "Shodan",
         "description": "Internet-connected device search and host reconnaissance",
+        "tool_count": 4,
     },
     "dns": {
         "url": os.getenv("DNS_MCP_URL", "http://dns-osint:8000/mcp"),
         "display_name": "DNS OSINT",
         "description": "DNS record queries, propagation checks, and bulk lookups",
+        "tool_count": 7,
     },
 }
+
+# Local tools registered directly on the gateway (list_backends, gateway_status).
+# Counted in total_tools to reflect the gateway's full capability surface.
+LOCAL_TOOL_COUNT = 2
 ```
 
 **Backend dict fields:**
 - `url` — streamable-http MCP endpoint, configurable via env var. Defaults use docker-compose service names and internal port 8000.
 - `display_name` — human-readable name for tool responses and logging.
 - `description` — one-line capability summary, surfaced by the `list_backends` tool.
+- `tool_count` — authoritative count of tools the backend exposes when healthy. Maintained alongside the `display_name`/`description` (same maintenance moment when a backend ships a new tool). The `list_backends` tool reads this value directly rather than introspecting the FastMCP catalog (in 3.x `get_tools()` is removed and `list_tools()` is filtered by `BM25SearchTransform`). `total_tools` is computed as `sum(tool_count) + LOCAL_TOOL_COUNT`.
 
 **URL configuration:** Each backend URL has an env var override with a docker-compose default. Zero-config for `docker compose up` — containers communicate on internal ports using service names. Override per-environment for production (different hostnames, load balancers, service mesh).
 
@@ -143,26 +150,40 @@ The composition hub. Creates the gateway FastMCP instance, mounts backend proxie
 ### Composition Pattern
 
 ```python
-gateway = FastMCP("OSINT Gateway", lifespan=gateway_lifespan)
+from fastmcp.server import create_proxy
+from fastmcp.server.transforms.search import BM25SearchTransform
+
+gateway = FastMCP(
+    "OSINT Gateway",
+    lifespan=gateway_lifespan,
+    transforms=[
+        BM25SearchTransform(
+            max_results=8,
+            always_visible=["list_backends", "gateway_status"],
+        ),
+    ],
+)
 
 # /health route — FastMCP does NOT auto-expose this
 @gateway.custom_route("/health", methods=["GET"])
 async def health_check(_request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "server": "osint-gateway"})
 
-# Mount backend proxies — as_proxy() is lazy, no connection at mount time
+# Mount backend proxies — create_proxy() is lazy, no connection at mount time
 for key, config in BACKENDS.items():
     logger.info("Mounting backend: %s → %s", key, config["url"])
-    gateway.mount(FastMCP.as_proxy(config["url"]), prefix=key)
+    gateway.mount(create_proxy(config["url"]), namespace=key)
 ```
 
-**`FastMCP.as_proxy(url)`** creates a proxy that forwards tool calls to the backend at `url`. It's a classmethod that returns a `FastMCPProxy` (subclass of `FastMCP`), compatible with `mount()`.
+`create_proxy(url)` (FastMCP 3.x; replaces the 2.x `FastMCP.as_proxy()` classmethod) creates a proxy that forwards tool calls to the backend at `url`. It returns a `FastMCPProxy` (subclass of `FastMCP`), compatible with `mount()`.
 
-**`mount(proxy, prefix=key)`** namespaces all tools from the proxy under the given prefix. A backend tool named `host_lookup` becomes `shodan_host_lookup` at the gateway level. This is why backend tools use short names via the `name=` parameter on `@mcp.tool()` — see `MCP_SERVER_TEMPLATE.md` "Tool Naming for Gateway Composition".
+`mount(proxy, namespace=key)` namespaces all tools from the proxy under the given namespace. A backend tool named `host_lookup` becomes `shodan_host_lookup` at the gateway level. This is why backend tools use short names via the `name=` parameter on `@mcp.tool()` — see `MCP_SERVER_TEMPLATE.md` "Tool Naming for Gateway Composition". (FastMCP 2.x used `prefix=` for this parameter; the 3.x rename to `namespace=` reflects MCP convention.)
 
-**Lazy connection:** `as_proxy()` does not connect to the backend at creation time. Connection happens on first tool call. This is critical for degraded-mode startup — the gateway starts even if backends are down. Module-level mounting is safe.
+**Lazy connection:** `create_proxy()` does not connect to the backend at creation time. Connection happens on first tool call. This is critical for degraded-mode startup — the gateway starts even if backends are down. Module-level mounting is safe.
 
-**`/health` route:** Registered via `@gateway.custom_route()` because FastMCP does not auto-expose a `/health` endpoint. This route is what the Docker HEALTHCHECK hits. It returns a simple JSON status — it does not check backend health (that's the `HealthMonitor`'s job, exposed via the `gateway_status` tool).
+`BM25SearchTransform` replaces the full tool catalog with two synthetic tools (`search_tools`, `call_tool`) and pins anything in `always_visible` to remain in `tools/list`. The 51 namespaced backend tools are hidden from `tools/list` but remain fully callable — both via the `call_tool` proxy (Path A: search → call_tool) and directly by name (Path B). The transform indexes tool names, descriptions, and parameter names/descriptions; tags are not indexed. Tokenizer is lowercase + alphanumeric split + filter ≤1-char tokens, no stemming. See `tools/osint-gateway/CLAUDE.md` "Tool Discovery (BM25)" and `MCP_SERVER_TEMPLATE.md` "Description Enrichment for BM25 Discovery" for full guidance.
+
+`/health` **route:** Registered via `@gateway.custom_route()` because FastMCP does not auto-expose a `/health` endpoint. This route is what the Docker HEALTHCHECK hits. It returns a simple JSON status — it does not check backend health (that's the `HealthMonitor`'s job, exposed via the `gateway_status` tool).
 
 ### Lifespan
 
@@ -222,6 +243,7 @@ class HealthMonitor:
 ```
 
 **State per backend:**
+
 ```python
 {
     "status": "up",           # "unknown" | "up" | "down"
@@ -242,6 +264,7 @@ class HealthMonitor:
 - **Read-only state:** The `state` property returns a copy — callers can't mutate internal state.
 
 **Error classification in `_check_one()`:**
+
 - HTTP 200 → `"up"`, no error
 - Non-200 HTTP → `"down"`, error = `"HTTP {status_code}"`
 - `httpx.ConnectError` → `"down"`, error = `"Connection refused"`
@@ -262,11 +285,11 @@ Local tools are registered directly on the gateway's FastMCP instance, not proxi
 - No `ToolError` — they always succeed (health state is always available, even if all backends are down)
 - Annotations: `readOnlyHint=True`, `openWorldHint=False` (they query internal state, not external systems)
 
-**`list_backends`:** Orientation tool for the start of an investigation. Calls `gateway.get_tools()` (server-side API, returns `dict[str, Tool]`) and filters by prefix to build per-backend tool lists. Overlays health status from the `HealthMonitor`. Note: `get_tools()` queries backends in real-time — if a backend is down, its tools won't appear. The health status field still shows which backends exist.
+**`list_backends`:** Orientation tool for the start of an investigation. Returns topology + health + per-backend `tool_count` (no per-backend tool name lists). Counts are hardcoded in `BACKENDS` in `backends.py` and updated when backends ship new tools — same maintenance moment as descriptions. The function does not call FastMCP introspection: in 3.x `get_tools()` is removed, and `list_tools()` is filtered by `BM25SearchTransform` so it never returns the namespaced backend catalog. Tool discovery happens through `search_tools` instead. The `total_tools` field reflects what backends offer when healthy, not what's reachable right now — `status` is the canonical reachability signal per backend.
 
 **`gateway_status`:** Diagnostics tool. Reads `HealthMonitor.state` and derives overall status: `"healthy"` (all up), `"degraded"` (some up, some down/unknown), or `"all_down"` (none up).
 
-**Important API distinction:** `gateway.get_tools()` is the server-side method that returns all registered tools. `Client.list_tools()` is the client-side MCP method. Local tools use the server-side API because they run inside the gateway process.
+**Important API distinction:** Pre-3.x, `gateway.get_tools()` was the server-side method that returned all registered tools, and `Client.list_tools()` was the client-side MCP method. In FastMCP 3.x, `get_tools()` is removed; `gateway.list_tools()` is the equivalent but is filtered by any active transforms. With `BM25SearchTransform`, server-side enumeration only returns synthetic + pinned tools, never the full namespaced catalog. Local tools therefore read configuration directly (e.g., `BACKENDS["shodan"]["tool_count"]`) rather than introspecting the live catalog.
 
 ---
 
@@ -294,23 +317,27 @@ The gateway's test surface is different from backends — there's no API client 
 Verify that the gateway correctly namespaces tools, routes calls to the right backend, and that local tools work.
 
 **Mock backend pattern:**
+
 ```python
 def create_mock_backend(name: str, tool_name: str) -> FastMCP:
     server = FastMCP(name)
+
     @server.tool(name=tool_name)
     async def dummy_tool() -> dict:
         return {"source": name}
+
     return server
+
 
 # Mount mock backends on a test gateway
 test_gw = FastMCP("Test Gateway")
-test_gw.mount(create_mock_backend("Shodan", "host_lookup"), prefix="shodan")
+test_gw.mount(create_mock_backend("Shodan", "host_lookup"), namespace="shodan")
 ```
 
 **Test categories:**
 
 1. **Composition wiring** — `list_tools()` returns namespaced names, `call_tool()` routes to the correct mock backend, responses pass through intact.
-2. **Local tools** — `gateway_status` returns correct overall status for healthy/degraded/all_down states. `list_backends` returns correct structure with per-backend tool lists filtered by prefix.
+2. **Local tools** — `gateway_status` returns correct overall status for healthy/degraded/all_down states. `list_backends` returns correct structure with per-backend `tool_count` (read from `BACKENDS` config) and health status.
 3. **Unreachable backends** — when proxy backends are unreachable, their tools are silently excluded from `list_tools()`, but local tools still work and `list_backends` still shows all backends with health status.
 
 **Testing local tools with health state:** Use a helper that patches `httpx.AsyncClient` with `MockTransport` to control health check responses, sets `_health_interval=0` to disable the periodic loop, and runs the real `gateway_lifespan`. Handler functions (`_ok_handler`, `_error_handler`, `_mixed_handler`) return different HTTP responses to simulate backend states.
@@ -391,7 +418,7 @@ These are in addition to the anti-patterns in `MCP_SERVER_TEMPLATE.md`:
 
 - **Gateway-level response curation.** Backends curate their own responses. If a backend's response isn't shaped right, fix it in the backend — don't add transformation logic to the gateway.
 - **Gateway-level input validation.** Same principle — backends own their Pydantic types. The gateway passes parameters through.
-- **Eager proxy connection.** `FastMCP.as_proxy()` is lazy. Don't add try/except around `mount()` — it can't fail because it doesn't connect. Down backends are detected by the health monitor, not at mount time.
+- **Eager proxy connection.** `create_proxy()` is lazy. Don't add try/except around `mount()` — it can't fail because it doesn't connect. Down backends are detected by the health monitor, not at mount time.
 - **On-demand health checks in tool calls.** Health checks run on a timer in the background. The `gateway_status` tool reads cached state — it never triggers a new check. Adding latency to tool calls for health checks defeats the purpose of background monitoring.
 - **Hardcoded backend URLs.** Always use `os.getenv()` with docker-compose defaults. Never put URLs directly in `gateway.py` or the mount loop.
 - **Separate gateway implementations per transport.** One `FastMCP` instance, same as backend servers. The gateway supports all three transports through the same CLI flag.

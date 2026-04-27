@@ -27,7 +27,7 @@ Monorepo for OSINT and threat intelligence MCP servers. Each server is independe
 └── .env                               # API keys (SHODAN_API_KEY, VT_API_KEY, OTX_API_KEY)
 ```
 
-Each server has its own CLAUDE.md with server-specific commands, architecture map, known issues, and gotchas. Read those when working inside a specific server.
+Each server has its own `CLAUDE.md` with server-specific commands, architecture map, known issues, and gotchas. Read those when working inside a specific server.
 
 ## Server Inventory
 
@@ -39,7 +39,7 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 | WHOIS | `whois_mcp` | v0.1.1 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.1 — complete, 273 tests | 22 | 9106 | None |
 | OTX | `otx_mcp` | v0.1.1 — complete, 159 tests | 8 | 9107 | `OTX_API_KEY` |
-| **Gateway** | `osint_gateway` | v0.2.0 — BM25 tool search, 47 tests + corpus | 4 visible (`search_tools`, `call_tool`, `list_backends`, `gateway_status`) over 53-tool catalog (2 local + 51 proxied) | 9000 | None |
+| **Gateway** | `osint_gateway` | v0.2.0 — BM25 tool search, 47 tests (44 unit + 3 BM25 corpus) | 4 visible (`search_tools`, `call_tool`, `list_backends`, `gateway_status`) over 53-tool catalog (2 local + 51 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
 
@@ -47,16 +47,32 @@ Each server has its own CLAUDE.md with server-specific commands, architecture ma
 
 These patterns are shared across all servers. The template (`docs/MCP_SERVER_TEMPLATE.md`) has the full specification with code examples.
 
+### FastMCP Version Asymmetry (transitional state — track on issue #68)
+
+The OSINT Gateway runs on FastMCP 3.x (`>=3.2.4,<4.0.0`) and the project templates recommend the same pin for new servers. **The six existing backends are still on FastMCP 2.x (`>=2.14.5,<3.0.0`).** The gateway proxies fine into 2.x backends over streamable-http, so this works operationally.
+
+A new backend built from `docs/MCP_SERVER_TEMPLATE.md` starts on 3.x. The existing backends migrate as their next release allows — tracked in [issue #68](https://github.com/bonetrees/claude-threat-intel-project-instructions/issues/68) with notes in `Server-Alignment/Note - Backend FastMCP 3.x Migration.md` (Obsidian). Suggested order: dns-osint → ripestat → whois → shodan → vt → otx (low risk to high). Until that work lands, the per-server `CLAUDE.md` "Dependencies" sections will continue to show the 2.x pin.
+
 ### Architecture
 
 - **src/ layout** with PEP 621 `[project]` metadata in `pyproject.toml`
 - **One tool per file** in `tools/` directory, each with `@mcp.tool()` function + `_curate_*()` pure function
 - **Lifespan-managed clients** — API clients created in FastMCP lifespan, accessed via `get_client(ctx)`
-- **`get_client(ctx)`** extracts from `ctx.request_context.lifespan_context["client"]` with try/except + isinstance check
+- `get_client(ctx)` extracts from `ctx.request_context.lifespan_context["client"]` with try/except + isinstance check
 - **Pydantic Annotated types** for input validation — FastMCP validates before tool entry
 - **ToolError for failures** — never return `{"error": ...}` dicts
 - **Response curation** — `_curate_*()` functions extract minimal fields, target <2-3KB responses
 - **All three transports** — streamable-http (default), sse, stdio via `--transport` CLI flag
+
+### Tool Discovery (BM25 Search)
+
+The OSINT Gateway exposes backend tools through FastMCP's `BM25SearchTransform` — clients call `search_tools(query=...)` to find tools by intent and `call_tool(name=..., arguments=...)` to invoke them. The full 53-tool catalog is hidden from `tools/list`; only `search_tools`, `call_tool`, `list_backends`, and `gateway_status` appear there. Tool docstrings are therefore the primary signal for discovery — they're search-indexed, the LLM never sees them in a flat catalog.
+
+**What is indexed:** tool names, descriptions, and parameter names/descriptions. **Not indexed:** tool tags. The tokenizer is lowercase + alphanumeric split + filter ≤1-char tokens — **no stemming, no synonym expansion**. `vulnerability` and `vulnerabilities` are different tokens.
+
+**Convention for backend tool docstrings:** include linguistic variants (singular/plural, present/past) and OSINT synonyms (PTR/reverse DNS, CIDR/prefix, ASN/autonomous system, pulse/threat report, etc.) explicitly. Don't rely on stemming or LLM phrasing to bridge the gap. The full template guidance with examples lives in `docs/MCP_SERVER_TEMPLATE.md` "Description Enrichment for BM25 Discovery".
+
+**Regression test:** the gateway's BM25 query corpus at `tools/osint-gateway/tests/data/bm25_query_corpus.yaml` is the canonical regression test for description quality. After changing tool descriptions, restart the gateway container so its proxies re-fetch the upstream catalog (`docker compose restart osint-gateway`); the BM25 index then rebuilds on the next search. Re-run the corpus tests against the running gateway (current targets: top-3 ≥ 90%, top-1 ≥ 70%; v0.2.0 ships at 100% / 97.8% over 46 queries).
 
 ### Environment and Config
 
@@ -73,11 +89,15 @@ Two strategies, driven by the underlying client library:
 
 ### Testing
 
-Four layers in every server:
-1. **Validation types** — `TypeAdapter(AnnotatedType).validate_python()` 
+Four core layers in every server, plus an optional fifth:
+
+1. **Validation types** — `TypeAdapter(AnnotatedType).validate_python()`
 2. **Curators** — pure function tests, no async or mocks
 3. **Client** — `httpx.MockTransport` or SDK-level mocks
 4. **Tool integration** — `fastmcp.Client(mcp)` with `get_client` patched via `pkgutil.iter_modules()` auto-discovery
+5. **Health endpoint** *(recommended)* — `Starlette TestClient` against the FastMCP ASGI app, asserting the `/health` route the Docker `HEALTHCHECK` depends on. Adopted by OTX and the gateway; backfill into other servers when convenient.
+
+See `docs/MCP_SERVER_TEMPLATE.md` "Testing Strategy" for the full layer-by-layer guidance.
 
 ### Docker
 
@@ -105,7 +125,7 @@ curl http://localhost:9106/health  # RIPEStat
 curl http://localhost:9107/health  # OTX
 ```
 
-For per-server dev commands (poetry install, test, lint), see each server's CLAUDE.md.
+For per-server dev commands (poetry install, test, lint), see each server's `CLAUDE.md`.
 
 ## Working on a Specific Server
 
@@ -124,10 +144,11 @@ Each server is a standalone Poetry project. Dependencies, tests, and linting are
 ## Adding a New Server
 
 1. Copy the structure from an existing server (RIPEStat or OTX are the most recent references)
-2. Follow `docs/MCP_SERVER_TEMPLATE.md` for the full pattern
+2. Follow `docs/MCP_SERVER_TEMPLATE.md` for the full pattern (including description enrichment for BM25 discovery — see Cross-Server Conventions above)
 3. Add service to `docker-compose.yml` with next available port
-4. Create server-specific CLAUDE.md with commands, architecture, and gotchas
-5. Update this file's Server Inventory table
+4. Create server-specific `CLAUDE.md` with commands, architecture, and gotchas
+5. Add representative queries for the new server's tools to `tools/osint-gateway/tests/data/bm25_query_corpus.yaml` to extend regression coverage
+6. Update this file's Server Inventory table
 
 ## Key Documentation
 
