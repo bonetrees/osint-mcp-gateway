@@ -117,7 +117,7 @@ asyncio_mode = "auto"
 
 **Key choices:**
 
-- `fastmcp >=2.14.5` — tool annotations, lifespan pattern, streamable-http transport
+- `fastmcp >=3.2.4,<4.0.0` — tool annotations, lifespan pattern, streamable-http transport, gateway composition via `create_proxy()` + `mount(namespace=...)`, and BM25-based tool discovery via `BM25SearchTransform`
 - `httpx` — async HTTP client for REST API wrappers (replace with domain-specific library if not wrapping a REST API, e.g., `dnspython` for DNS)
 - `python-dotenv` — loads `.env` files via `load_dotenv(override=True)` in `__main__.py` before any imports that read env vars. Keys read via `os.environ.get()` in `from_environment()`. Do not use `python-decouple` — it prioritizes empty shell env vars over `.env` values, which breaks container workflows where keys pass through environment. Keyless servers (e.g., DNS) use bare `os.environ.get()` with defaults and need no config library.
 - Dev tools stay in `[tool.poetry.group.dev.dependencies]` — never in runtime dependencies
@@ -348,7 +348,7 @@ async def tool_name(ctx: Context, param: Annotated[IPv4Str, Field(...)]) -> dict
 - Truncate large fields (e.g., banners to 200 chars)
 - Keep response shapes consistent across tools in the same server
 
-**Shared curation helpers (**`tools/_curation_helpers.py`**):** When 2+ tools share extraction or formatting logic (e.g., timestamp formatting, detection stat extraction, CDN pattern detection), factor it into a private `_curation_helpers.py` module in the `tools/` directory. This module is not imported in `tools/__init__.py` (it doesn't register tools), helpers remain pure functions (no async, no context, no side effects), and they're tested alongside other curators in `test_curators.py`. Not every server needs this — Shodan has no shared helpers across its 4 tools, and that's fine. Use when needed, not by default.
+**Shared curation helpers (`tools/_curation_helpers.py`):** When 2+ tools share extraction or formatting logic (e.g., timestamp formatting, detection stat extraction, CDN pattern detection), factor it into a private `_curation_helpers.py` module in the `tools/` directory. This module is not imported in `tools/__init__.py` (it doesn't register tools), helpers remain pure functions (no async, no context, no side effects), and they're tested alongside other curators in `test_curators.py`. Not every server needs this — Shodan has no shared helpers across its 4 tools, and that's fine. Use when needed, not by default.
 
 **Error handling:**
 
@@ -398,7 +398,7 @@ Test the async client using `httpx.MockTransport` — deterministic, no network.
 
 ### 4. Tool Integration (`test_tools.py`)
 
-Test the full MCP pipeline using `fastmcp.Client(mcp)` with a mock client. This exercises: FastMCP validation → tool function → get_client(ctx) → client call → *curate*\*() → return dict. Also test error propagation (ToolError → is_error response) and validation rejection.
+Test the full MCP pipeline using `fastmcp.Client(mcp)` with a mock client. This exercises: FastMCP validation → tool function → `get_client(ctx)` → client call → `_curate_*()` → return dict. Also test error propagation (`ToolError` → `is_error` response) and validation rejection.
 
 **Dynamic mock patching:** Use `pkgutil.iter_modules()` to discover tool submodules and patch `get_client` in each one automatically. New tools get test coverage without updating the fixture.
 
@@ -408,7 +408,7 @@ Test the `/health` HTTP endpoint using Starlette's `TestClient` against the Fast
 
 **For non-REST servers:** Replace `httpx.MockTransport` in layer 3 with appropriate mocks for the domain library (e.g., mock DNS resolvers).
 
-**Shared fixtures (**`tests/conftest.py`**):** Use `conftest.py` for shared pytest fixtures when the server has 3+ tools with similar mock response shapes, the mock client fixture is used across multiple test files, or sample response dicts are large enough to clutter individual test files. Centralise realistic sample responses (e.g., `sample_file_report`), mock client factories, and mock SDK objects here. For smaller servers, inline fixtures in individual test files are fine.
+**Shared fixtures (`tests/conftest.py`):** Use `conftest.py` for shared pytest fixtures when the server has 3+ tools with similar mock response shapes, the mock client fixture is used across multiple test files, or sample response dicts are large enough to clutter individual test files. Centralise realistic sample responses (e.g., `sample_file_report`), mock client factories, and mock SDK objects here. For smaller servers, inline fixtures in individual test files are fine.
 
 ---
 
@@ -539,7 +539,7 @@ These are patterns found in earlier servers that the template explicitly correct
 - **f-strings in logging calls.** Use `%s` lazy formatting.
 - **Dev tools in runtime dependencies.** pytest, black, pylint belong in dev dependencies only.
 - **stdio-only transport.** Servers must support HTTP for cloud deployment.
-- **Missing** `name=` **on** `@mcp.tool()`**.** Without an explicit short name, the gateway doubles the prefix (`shodan_shodan_host_lookup`). Always set `name=` to the short action name.
+- **Missing `name=` on `@mcp.tool()`.** Without an explicit short name, the gateway doubles the prefix (`shodan_shodan_host_lookup`). Always set `name=` to the short action name.
 - `[tool.poetry]` **metadata format.** Use PEP 621 `[project]` — it's the standard, and other build tools can read it.
 - **Hardcoded tool name cross-references in docstrings.** Names change between standalone (`count`) and gateway (`shodan_count`) contexts. Describe the workflow intent instead. See Docstring Cross-Reference Policy.
 - **Relying on tool tags for search.** `BM25SearchTransform` indexes names, descriptions, and parameter names/descriptions — not tags. Tags can stay for `Visibility` transforms or categorization, but they don't surface tools through search. Put discoverable concepts in the description.

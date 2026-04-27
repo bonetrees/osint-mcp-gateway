@@ -256,7 +256,7 @@ class HealthMonitor:
 - **Client guard:** `_check_one()` raises `RuntimeError` if called before `start()`.
 - **Read-only state:** The `state` property returns a copy — callers can't mutate internal state.
 
-**Error classification in** `_check_one()`**:**
+**Error classification in `_check_one()`:**
 
 - HTTP 200 → `"up"`, no error
 - Non-200 HTTP → `"down"`, error = `"HTTP {status_code}"`
@@ -278,9 +278,9 @@ Local tools are registered directly on the gateway's FastMCP instance, not proxi
 - No `ToolError` — they always succeed (health state is always available, even if all backends are down)
 - Annotations: `readOnlyHint=True`, `openWorldHint=False` (they query internal state, not external systems)
 
-`list_backends`**:** Orientation tool for the start of an investigation. Returns topology + health + per-backend `tool_count` (no per-backend tool name lists). Counts are hardcoded in `BACKENDS` in `backends.py` and updated when backends ship new tools — same maintenance moment as descriptions. The function does not call FastMCP introspection: in 3.x `get_tools()` is removed, and `list_tools()` is filtered by `BM25SearchTransform` so it never returns the namespaced backend catalog. Tool discovery happens through `search_tools` instead. The `total_tools` field reflects what backends offer when healthy, not what's reachable right now — `status` is the canonical reachability signal per backend.
+**`list_backends`:** Orientation tool for the start of an investigation. Returns topology + health + per-backend `tool_count` (no per-backend tool name lists). Counts are hardcoded in `BACKENDS` in `backends.py` and updated when backends ship new tools — same maintenance moment as descriptions. The function does not call FastMCP introspection: in 3.x `get_tools()` is removed, and `list_tools()` is filtered by `BM25SearchTransform` so it never returns the namespaced backend catalog. Tool discovery happens through `search_tools` instead. The `total_tools` field reflects what backends offer when healthy, not what's reachable right now — `status` is the canonical reachability signal per backend.
 
-`gateway_status`**:** Diagnostics tool. Reads `HealthMonitor.state` and derives overall status: `"healthy"` (all up), `"degraded"` (some up, some down/unknown), or `"all_down"` (none up).
+**`gateway_status`:** Diagnostics tool. Reads `HealthMonitor.state` and derives overall status: `"healthy"` (all up), `"degraded"` (some up, some down/unknown), or `"all_down"` (none up).
 
 **Important API distinction:** Pre-3.x, `gateway.get_tools()` was the server-side method that returned all registered tools, and `Client.list_tools()` was the client-side MCP method. In FastMCP 3.x, `get_tools()` is removed; `gateway.list_tools()` is the equivalent but is filtered by any active transforms. With `BM25SearchTransform`, server-side enumeration only returns synthetic + pinned tools, never the full namespaced catalog. Local tools therefore read configuration directly (e.g., `BACKENDS["shodan"]["tool_count"]`) rather than introspecting the live catalog.
 

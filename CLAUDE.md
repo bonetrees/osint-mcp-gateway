@@ -83,12 +83,15 @@ Two strategies, driven by the underlying client library:
 
 ### Testing
 
-Four layers in every server:
+Four core layers in every server, plus an optional fifth:
 
 1. **Validation types** — `TypeAdapter(AnnotatedType).validate_python()`
 2. **Curators** — pure function tests, no async or mocks
 3. **Client** — `httpx.MockTransport` or SDK-level mocks
 4. **Tool integration** — `fastmcp.Client(mcp)` with `get_client` patched via `pkgutil.iter_modules()` auto-discovery
+5. **Health endpoint** *(recommended)* — `Starlette TestClient` against the FastMCP ASGI app, asserting the `/health` route the Docker `HEALTHCHECK` depends on. Adopted by OTX and the gateway; backfill into other servers when convenient.
+
+See `docs/MCP_SERVER_TEMPLATE.md` "Testing Strategy" for the full layer-by-layer guidance.
 
 ### Docker
 

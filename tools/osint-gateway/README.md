@@ -65,7 +65,7 @@ src/osint_gateway/
     └── gateway_status.py  # Diagnostics: per-backend health state
 ```
 
-The gateway uses `create_proxy()` + `mount(namespace=...)` to proxy each backend, and `BM25SearchTransform` to expose the catalog via search. Proxy connections are lazy — down backends don't crash the gateway at startup. The BM25 index builds on first search and rebuilds automatically when the catalog changes.
+The gateway uses `create_proxy()` + `mount(namespace=...)` to proxy each backend, and `BM25SearchTransform` to expose the catalog via search. Proxy connections are lazy — down backends don't crash the gateway at startup. The BM25 index builds on the first search after gateway startup. If a backend changes its tool descriptions upstream, restart the gateway so it can re-fetch the catalog; the index is then rebuilt on the first search after the restart.
 
 A `HealthMonitor` runs in the background (default: 60s interval), checking each backend's `/health` endpoint. Health state is exposed through the `gateway_status` local tool.
 
@@ -96,7 +96,7 @@ A `HealthMonitor` runs in the background (default: 60s interval), checking each 
 
 **How clients reach these tools.** With BM25 active, the MCP-visible surface is just `search_tools`, `call_tool`, `list_backends`, and `gateway_status`. Backend tools are discovered via `search_tools(query="...")` and invoked via `call_tool(name="shodan_host_lookup", arguments={...})`. They can also be called directly by namespaced name — the transform controls discovery, not access.
 
-For the live, authoritative catalog with descriptions, call `list_backends` (returns per-backend `tool_count` and health) or use `search_tools` directly. Per-backend tool definitions live in each backend's source under `tools/{backend}-mcp/src/`.
+For tool-level discovery and descriptions, use `search_tools`. Use `list_backends` for backend topology, per-backend `tool_count`, and health (no tool names or descriptions are returned). Per-backend tool definitions live in each backend's source under `tools/{backend}-mcp/src/`.
 
 ### Local Tools
 
