@@ -47,6 +47,12 @@ Each server has its own `CLAUDE.md` with server-specific commands, architecture 
 
 These patterns are shared across all servers. The template (`docs/MCP_SERVER_TEMPLATE.md`) has the full specification with code examples.
 
+### FastMCP Version Asymmetry (transitional state — track on issue #68)
+
+The OSINT Gateway runs on FastMCP 3.x (`>=3.2.4,<4.0.0`) and the project templates recommend the same pin for new servers. **The six existing backends are still on FastMCP 2.x (`>=2.14.5,<3.0.0`).** The gateway proxies fine into 2.x backends over streamable-http, so this works operationally.
+
+A new backend built from `docs/MCP_SERVER_TEMPLATE.md` starts on 3.x. The existing backends migrate as their next release allows — tracked in [issue #68](https://github.com/bonetrees/claude-threat-intel-project-instructions/issues/68) with notes in `Server-Alignment/Note - Backend FastMCP 3.x Migration.md` (Obsidian). Suggested order: dns-osint → ripestat → whois → shodan → vt → otx (low risk to high). Until that work lands, the per-server `CLAUDE.md` "Dependencies" sections will continue to show the 2.x pin.
+
 ### Architecture
 
 - **src/ layout** with PEP 621 `[project]` metadata in `pyproject.toml`
