@@ -1,6 +1,6 @@
 [project]
 name = "shodan-mcp"
-version = "0.4.1"
+version = "0.4.2"
 description = "a simple mcp server to interact with the shodan api"
 authors = [
     {name = "bonetrees"}
