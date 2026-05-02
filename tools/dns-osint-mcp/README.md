@@ -302,7 +302,7 @@ src/dns_osint_mcp/
 ```
 
 ### Dependencies
-- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework
+- `fastmcp` (>=3.2.4, <4.0.0) — FastMCP framework
 - `aiodns` (>=3.5.0, <4.0.0) — Async DNS resolver (pycares)
 - `dnspython` (>=2.4.0, <3.0.0) — DNS utility (reverse name generation)
 - `asyncio-throttle` (>=1.0.2, <2.0.0) — Rate limiting
