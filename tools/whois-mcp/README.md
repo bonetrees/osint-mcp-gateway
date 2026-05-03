@@ -253,7 +253,7 @@ src/whois_mcp/
 ```
 
 ### Dependencies
-- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework
+- `fastmcp` (>=3.2.4, <4.0.0) — FastMCP framework
 - `whoisit` (>=4.0.0, <5.0.0) — RDAP client (sync; thread-wrapped throughout)
 - `httpx` (>=0.28.0, <1.0.0) — RIPEstat API calls
 - `anyio` (>=4.0.0, <5.0.0) — Async thread wrapping and timeouts

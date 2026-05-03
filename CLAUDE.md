@@ -33,12 +33,12 @@ Each server has its own `CLAUDE.md` with server-specific commands, architecture 
 
 | Server | Package | Status | Tools | Port | API Key |
 |--------|---------|--------|-------|------|---------|
-| Shodan | `shodan_mcp` | v0.4.1 — mature, 90 tests | 4 | 9102 | `SHODAN_API_KEY` |
-| DNS OSINT | `dns_osint_mcp` | v0.2.1 — mature, 260 tests | 7 | 9104 | None |
-| VirusTotal | `vt_mcp` | v0.2.1 — mature, 186 tests | 6 | 9103 | `VT_API_KEY` |
-| WHOIS | `whois_mcp` | v0.1.1 — in progress, 173 tests | 4 | 9105 | None |
-| RIPEStat | `ripestat_mcp` | v0.1.1 — complete, 273 tests | 22 | 9106 | None |
-| OTX | `otx_mcp` | v0.1.1 — complete, 159 tests | 8 | 9107 | `OTX_API_KEY` |
+| Shodan | `shodan_mcp` | v0.4.2 — mature, 93 tests | 4 | 9102 | `SHODAN_API_KEY` |
+| DNS OSINT | `dns_osint_mcp` | v0.2.2 — mature, 260 tests | 7 | 9104 | None |
+| VirusTotal | `vt_mcp` | v0.2.2 — mature, 186 tests | 6 | 9103 | `VT_API_KEY` |
+| WHOIS | `whois_mcp` | v0.1.2 — in progress, 173 tests | 4 | 9105 | None |
+| RIPEStat | `ripestat_mcp` | v0.1.2 — complete, 273 tests | 22 | 9106 | None |
+| OTX | `otx_mcp` | v0.1.2 — complete, 159 tests | 8 | 9107 | `OTX_API_KEY` |
 | **Gateway** | `osint_gateway` | v0.2.0 — BM25 tool search, 47 tests (44 unit + 3 BM25 corpus) | 4 visible (`search_tools`, `call_tool`, `list_backends`, `gateway_status`) over 53-tool catalog (2 local + 51 proxied) | 9000 | None |
 
 **Not started:** URLScan.io, Passive DNS, nmap, amass, Sublist3r
@@ -46,12 +46,6 @@ Each server has its own `CLAUDE.md` with server-specific commands, architecture 
 ## Cross-Server Conventions
 
 These patterns are shared across all servers. The template (`docs/MCP_SERVER_TEMPLATE.md`) has the full specification with code examples.
-
-### FastMCP Version Asymmetry (transitional state — track on issue #68)
-
-The OSINT Gateway runs on FastMCP 3.x (`>=3.2.4,<4.0.0`) and the project templates recommend the same pin for new servers. **The six existing backends are still on FastMCP 2.x (`>=2.14.5,<3.0.0`).** The gateway proxies fine into 2.x backends over streamable-http, so this works operationally.
-
-A new backend built from `docs/MCP_SERVER_TEMPLATE.md` starts on 3.x. The existing backends migrate as their next release allows — tracked in [issue #68](https://github.com/bonetrees/claude-threat-intel-project-instructions/issues/68) with notes in `Server-Alignment/Note - Backend FastMCP 3.x Migration.md` (Obsidian). Suggested order: dns-osint → ripestat → whois → shodan → vt → otx (low risk to high). Until that work lands, the per-server `CLAUDE.md` "Dependencies" sections will continue to show the 2.x pin.
 
 ### Architecture
 

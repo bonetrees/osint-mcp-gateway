@@ -100,7 +100,7 @@ Four layers — all must pass before a phase is complete:
 
 ## Dependencies
 
-- `fastmcp` (>=2.14.5, <3.0.0) — FastMCP framework (server, tool registration, ToolError, serialization)
+- `fastmcp` (>=3.2.4, <4.0.0) — FastMCP framework (server, tool registration, ToolError, serialization)
 - `vt-py` (>=0.22.0, <1.0.0) — Official VirusTotal Python SDK (async-native, aiohttp-based)
 - `python-dotenv` (>=1.0.0, <2.0.0) — `.env` file loading (`load_dotenv(override=True)` in `__main__.py`)
 
