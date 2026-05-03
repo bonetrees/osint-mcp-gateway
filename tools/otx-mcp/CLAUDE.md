@@ -184,6 +184,6 @@ Loaded via `python-dotenv` with `load_dotenv(override=True)` in `__main__.py`. B
 
 ## Dependencies
 
-**Runtime:** `fastmcp (>=2.14.5,<3.0.0)`, `OTXv2 (>=1.5.12,<2.0.0)`, `anyio (>=4.0.0,<5.0.0)`, `python-dotenv (>=1.0.0,<2.0.0)`
+**Runtime:** `fastmcp (>=3.2.4,<4.0.0)`, `OTXv2 (>=1.5.12,<2.0.0)`, `anyio (>=4.0.0,<5.0.0)`, `python-dotenv (>=1.0.0,<2.0.0)`
 
 **Dev:** `pytest ^9.0`, `pytest-asyncio ^1.0`, `black ^25.1`, `pylint ^3.3`
