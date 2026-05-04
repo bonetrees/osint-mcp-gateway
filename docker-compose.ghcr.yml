@@ -1,0 +1,28 @@
+# docker-compose.ghcr.yml
+# Override that pulls prebuilt images from GHCR instead of building locally.
+#
+# Usage (re-run pull to refresh `latest` after a new merge to main):
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+#
+# Pin a specific build (rollback / reproducibility — Compose pulls the SHA tag on first up):
+#   IMAGE_TAG=05e1bac docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+#
+# Auth: docker login ghcr.io with a PAT that has read:packages, or
+#   gh auth refresh -s read:packages && gh auth token | docker login ghcr.io -u <user> --password-stdin
+
+services:
+  dns-osint:
+    image: ghcr.io/bonetrees/dns-osint-mcp:${IMAGE_TAG:-latest}
+  shodan:
+    image: ghcr.io/bonetrees/shodan-mcp:${IMAGE_TAG:-latest}
+  virustotal:
+    image: ghcr.io/bonetrees/vt-mcp:${IMAGE_TAG:-latest}
+  whois:
+    image: ghcr.io/bonetrees/whois-mcp:${IMAGE_TAG:-latest}
+  ripestat:
+    image: ghcr.io/bonetrees/ripestat-mcp:${IMAGE_TAG:-latest}
+  otx:
+    image: ghcr.io/bonetrees/otx-mcp:${IMAGE_TAG:-latest}
+  osint-gateway:
+    image: ghcr.io/bonetrees/osint-gateway:${IMAGE_TAG:-latest}

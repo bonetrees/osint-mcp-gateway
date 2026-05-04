@@ -121,6 +121,22 @@ curl http://localhost:9107/health  # OTX
 
 For per-server dev commands (poetry install, test, lint), see each server's `CLAUDE.md`.
 
+### Use prebuilt GHCR images instead of building locally
+
+```bash
+# One-time auth (PAT with read:packages, or via gh CLI; username is your own GitHub login)
+gh auth refresh -s read:packages && gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin
+
+# Pull the latest published images and bring up the stack (re-run pull to refresh after a new merge)
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+
+# Pin to a specific build for rollback / reproducibility (Compose pulls the SHA-tagged image on first up)
+IMAGE_TAG=<short-sha> docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+```
+
+Images are pushed to `ghcr.io/bonetrees/<service>` by `.github/workflows/build-images.yml` on every merge to `main`. Both `latest` and short-SHA tags are published.
+
 ## Working on a Specific Server
 
 ```bash
