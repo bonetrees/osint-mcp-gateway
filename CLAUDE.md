@@ -124,13 +124,14 @@ For per-server dev commands (poetry install, test, lint), see each server's `CLA
 ### Use prebuilt GHCR images instead of building locally
 
 ```bash
-# One-time auth (PAT with read:packages, or via gh CLI)
-gh auth refresh -s read:packages && gh auth token | docker login ghcr.io -u bonetrees --password-stdin
+# One-time auth (PAT with read:packages, or via gh CLI; username is your own GitHub login)
+gh auth refresh -s read:packages && gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin
 
-# Run all servers from prebuilt images
+# Pull the latest published images and bring up the stack (re-run pull to refresh after a new merge)
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
 
-# Pin to a specific build for rollback / reproducibility
+# Pin to a specific build for rollback / reproducibility (Compose pulls the SHA-tagged image on first up)
 IMAGE_TAG=<short-sha> docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
 ```
 
