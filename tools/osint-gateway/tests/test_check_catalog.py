@@ -1,21 +1,15 @@
 """Tests for scripts/check_catalog.py.
 
 Uses in-process gateways with mock backends, so no network is needed.
+The import works because pyproject.toml puts scripts/ on pytest's pythonpath.
 """
 
-import importlib.util
-import pathlib
-
+import check_catalog
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.server.transforms.search import BM25SearchTransform
 
 from osint_gateway.backends import BACKENDS
-
-_SCRIPT = pathlib.Path(__file__).parents[1] / "scripts" / "check_catalog.py"
-_spec = importlib.util.spec_from_file_location("check_catalog", _SCRIPT)
-check_catalog = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(check_catalog)
 
 EXPECTED = check_catalog.EXPECTED_TOOLS
 
