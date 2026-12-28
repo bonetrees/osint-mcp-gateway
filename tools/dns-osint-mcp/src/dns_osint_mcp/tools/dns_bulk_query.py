@@ -51,7 +51,7 @@ def _curate_bulk_query_result(
 
 @mcp.tool(
     name="bulk_query",
-    annotations={"readOnlyHint": True, "openWorldHint": True},
+    annotations={"read_only_hint": True, "open_world_hint": True},
     tags={"dns", "bulk", "query"},
 )
 async def dns_bulk_query(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals

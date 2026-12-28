@@ -34,7 +34,7 @@ Each server has its own `CLAUDE.md` with server-specific commands, architecture 
 | Server | Package | Status | Tools | Port | API Key |
 |--------|---------|--------|-------|------|---------|
 | Shodan | `shodan_mcp` | v0.4.2 — mature, 93 tests | 4 | 9102 | `SHODAN_API_KEY` |
-| DNS OSINT | `dns_osint_mcp` | v0.2.2 — mature, 260 tests | 7 | 9104 | None |
+| DNS OSINT | `dns_osint_mcp` | v0.2.3 — mature, 260 tests | 7 | 9104 | None |
 | VirusTotal | `vt_mcp` | v0.2.2 — mature, 186 tests | 6 | 9103 | `VT_API_KEY` |
 | WHOIS | `whois_mcp` | v0.1.2 — in progress, 173 tests | 4 | 9105 | None |
 | RIPEStat | `ripestat_mcp` | v0.1.2 — complete, 273 tests | 22 | 9106 | None |
