@@ -8,12 +8,15 @@ MCP gateway that aggregates six OSINT backend servers (Shodan, DNS OSINT, VirusT
 # Install
 cd tools/osint-gateway && poetry install
 
-# Test (44 unit + 3 BM25 corpus tests; corpus tests skip if gateway isn't running)
+# Test (50 unit + 3 BM25 corpus tests; corpus tests skip if gateway isn't running)
 poetry run pytest tests/ -v
 
+# Check that every backend tool is findable through a running gateway
+poetry run python scripts/check_catalog.py
+
 # Lint
-poetry run black src/ tests/ --check
-poetry run pylint src/osint_gateway/
+poetry run black src/ tests/ scripts/ --check
+poetry run pylint src/osint_gateway/ scripts/
 
 # Run
 poetry run python -m osint_gateway --transport streamable-http --port 9000
@@ -110,7 +113,7 @@ src/osint_gateway/
 - `caplog` + temporary `propagate=True` for log assertion (save/restore original value)
 - `composition_client` fixture builds a test gateway with the same BM25 transform plus stub `list_backends` / `gateway_status` tools so `always_visible` has something to pin. Mock backends are mounted directly (not via `create_proxy`) so their tools are reachable without a network handshake.
 - Empty BM25 search results surface via `result.structured_content["result"]`, not `content[0].text` (content is empty when there are no hits).
-- 44 unit tests + 3 corpus tests in two modules: `tests/test_gateway.py` (TestComposition, TestGatewayStatus, TestListBackends, TestUnreachableProxyBehavior, TestToolSearch) and `tests/test_bm25_corpus.py` (corpus regression).
+- 50 unit tests + 3 corpus tests in four modules: `tests/test_gateway.py` (TestComposition, TestGatewayStatus, TestListBackends, TestUnreachableProxyBehavior, TestToolSearch), `tests/test_health.py` (HealthMonitor), `tests/test_check_catalog.py` (catalog check) and `tests/test_bm25_corpus.py` (corpus regression).
 
 ## Docker
 
@@ -141,4 +144,5 @@ docker build -t osint-gateway tools/osint-gateway/
 - `gateway.list_tools()` **is BM25-filtered** — server-side enumeration only returns synthetic + pinned tools, not the full namespaced catalog. The 2.x `get_tools()` API is removed in 3.x. `list_backends` therefore reads `tool_count` from `BACKENDS` config rather than introspecting the live catalog.
 - **Empty BM25 search results** — when no tools match, `result.content` is empty (`[]`) and the empty list is in `result.structured_content["result"]`. Test assertions that parse `content[0].text` will hit `IndexError`.
 - **Stale BM25 index after backend rebuild** — when a backend's tool descriptions change, restart the gateway container so its BM25 index re-fetches the upstream catalog (`docker compose restart osint-gateway`). The index rebuilds on first search.
-- `tool_count` **drift** — counts in `BACKENDS` can fall out of sync if a backend ships a new tool without updating the gateway. Treat `tool_count` as part of the same maintenance moment as descriptions: update both when a backend adds or removes tools.
+- `tool_count` **drift** — counts in `BACKENDS` can fall out of sync if a backend ships a new tool without updating the gateway. Treat `tool_count` as part of the same maintenance moment as descriptions: update both when a backend adds or removes tools, along with `EXPECTED_TOOLS` in `scripts/check_catalog.py` (a unit test fails if the counts disagree).
+- **Green health, empty search** — `/health` and `gateway_status` only show that containers are up. A FastMCP 4.x gateway in front of 3.x backends stays green while clients on the newer protocol see no backend tools. Run `scripts/check_catalog.py` after changing FastMCP versions.
