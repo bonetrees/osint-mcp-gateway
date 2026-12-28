@@ -86,7 +86,7 @@ def _curate_propagation_result(
 
 @mcp.tool(
     name="propagation_check",
-    annotations={"readOnlyHint": True, "openWorldHint": True},
+    annotations={"read_only_hint": True, "open_world_hint": True},
     tags={"dns", "propagation", "osint"},
 )
 async def dns_propagation_check(  # pylint: disable=too-many-locals

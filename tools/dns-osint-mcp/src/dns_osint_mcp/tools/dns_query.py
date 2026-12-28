@@ -34,7 +34,7 @@ def _curate_query_result(
 
 @mcp.tool(
     name="query",
-    annotations={"readOnlyHint": True, "openWorldHint": True},
+    annotations={"read_only_hint": True, "open_world_hint": True},
     tags={"dns", "query"},
 )
 async def dns_query(  # pylint: disable=too-many-arguments,too-many-positional-arguments

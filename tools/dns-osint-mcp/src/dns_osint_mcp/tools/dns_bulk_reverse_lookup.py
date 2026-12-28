@@ -48,7 +48,7 @@ def _curate_bulk_reverse_result(
 
 @mcp.tool(
     name="bulk_reverse_lookup",
-    annotations={"readOnlyHint": True, "openWorldHint": True},
+    annotations={"read_only_hint": True, "open_world_hint": True},
     tags={"dns", "bulk", "reverse", "ip"},
 )
 async def dns_bulk_reverse_lookup(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals

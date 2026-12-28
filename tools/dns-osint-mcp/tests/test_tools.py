@@ -107,16 +107,16 @@ class TestToolMetadata:
         tools = await client.list_tools()
         for tool in tools:
             assert (
-                tool.annotations.readOnlyHint is True
-            ), f"{tool.name} should be readOnlyHint=True"
+                tool.annotations.read_only_hint is True
+            ), f"{tool.name} should be read_only_hint=True"
 
     async def test_all_tools_open_world(self, tool_client: tuple) -> None:
         client, _ = tool_client
         tools = await client.list_tools()
         for tool in tools:
             assert (
-                tool.annotations.openWorldHint is True
-            ), f"{tool.name} should be openWorldHint=True"
+                tool.annotations.open_world_hint is True
+            ), f"{tool.name} should be open_world_hint=True"
 
 
 # ── dns_query ────────────────────────────────────────────────────────
